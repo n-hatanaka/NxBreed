@@ -1,0 +1,288 @@
+﻿@page "/individual/{CowId:guid}"
+
+@using NxBreed.Client.Pages.NxPrograms.DB.SyncIndividuals
+
+@using NxRebuild.Client.Pages.Auth
+@using NxRebuild.Client.Pages.NxPrograms.DB
+@using Microsoft.AspNetCore.Components.Authorization
+@inject AuthenticationStateProvider AuthProvider
+@inject InMemoryDatabaseState DbState
+@inject NavigationManager Nav
+@inject HttpClient Http
+
+@if (Obj == null)
+{
+    <p>Loading...</p>
+}
+else
+{
+    <EditForm Model="@WorkingRaw">
+
+        <div class="row g-3">
+
+            <div class="col-md-6">
+                <label class="form-label">耳標</label>
+                <InputText class="form-control"
+                           @bind-Value="EarTag" />
+            </div>
+
+            <div class="col-md-6">
+                <label class="form-label">名号</label>
+                <InputText class="form-control"
+                           @bind-Value="NickName" />
+            </div>
+
+            <div class="col-md-4">
+                <label class="form-label">性別</label>
+
+                <InputSelect class="form-select"
+                             @bind-Value="Sex">
+
+                    <option value="0">未設定</option>
+                    <option value="1">雄</option>
+                    <option value="2">雌</option>
+                    <option value="3">ﾌﾘｰﾏｰﾁﾝ</option>
+
+                </InputSelect>
+            </div>
+
+            <div class="col-md-4">
+                <label class="form-label">生年月日</label>
+
+                <InputDate class="form-control"
+                           @bind-Value="BirthDate" />
+            </div>
+
+            <div class="col-md-4 mt-4">
+                <div class="form-check">
+
+                    <InputCheckbox class="form-check-input"
+                                   @bind-Value="IsDeceased" />
+
+                    <label class="form-check-label">
+                        死亡・転出
+                    </label>
+
+                </div>
+            </div>
+
+            <div class="col-md-6">
+
+                <label class="form-label">父</label>
+
+                <select class="form-select"
+                        @bind="FatherId">
+
+                    <option value="">（未設定）</option>
+
+                    @foreach (var x in FatherOptions)
+                    {
+                        <option value="@x.DataID">
+                            @x.DataName
+                        </option>
+                    }
+
+                </select>
+
+            </div>
+
+            <div class="col-md-6">
+
+                <label class="form-label">母</label>
+
+                <select class="form-select"
+                        @bind="MotherId">
+
+                    <option value="">（未設定）</option>
+
+                    @foreach (var x in MotherOptions)
+                    {
+                        <option value="@x.DataID">
+                            @x.DataName
+                        </option>
+                    }
+
+                </select>
+
+            </div>
+
+            <div class="col-12">
+
+                <label class="form-label">備考</label>
+
+                <InputTextArea class="form-control"
+                               rows="5"
+                               @bind-Value="Remarks" />
+
+            </div>
+
+            <div class="col-12">
+
+                <button type="button"
+                        class="btn btn-primary"
+                        @onclick="SaveAsync">
+                    保存
+                </button>
+
+            </div>
+
+        </div>
+
+    </EditForm>
+}
+
+@code
+{    
+
+    [Parameter]
+    public Guid CowId { get; set; }
+
+    private SyncIndividualsMgr? SyncMgr;
+
+    private IIndividuals? Obj;
+
+
+    private Dictionary<string, object?> WorkingRaw = new();
+
+    private List<IIndividuals> FatherOptions = new();
+    private List<IIndividuals> MotherOptions = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        var state = await AuthProvider.GetAuthenticationStateAsync();
+        var user = state.User;
+        var tenantCode = user.FindFirst("tenant_code")?.Value;
+
+        var db = DbState.Connection;
+        var customAuth = AuthProvider as CustomAuthStateProvider;
+
+       
+        var tenantGuid = Guid.TryParse(tenantCode, out var tg) ? tg : Guid.Empty;
+
+        var userIdClaim = user.FindFirst(System.IdentityModel.Tokens.Jwt.JwtRegisteredClaimNames.Sub)
+                         ?? user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier);
+
+        Guid currentUserGuid = Guid.TryParse(userIdClaim?.Value, out var ug) ? ug : Guid.Empty;
+
+        SyncMgr = new SyncIndividualsMgr(db, Http, customAuth, tenantGuid, currentUserGuid);
+
+        if (CowId == Guid.Empty)
+        {
+            Obj = (IIndividuals)SyncMgr.CreateNewDataObj(default);
+        }
+        else
+        {
+            Obj = (IIndividuals?)SyncMgr.Get(CowId);
+
+            if (Obj == null)
+            {
+                await SyncMgr.SyncOnDemandAsync(
+                    new List<Guid> { CowId });
+
+                Obj = (IIndividuals?)SyncMgr.Get(CowId);
+            }
+        }
+
+        if (Obj == null)
+            return;
+
+        await Obj.DataOpenAsync();
+
+        Obj.CreateWorkingMemory(WorkingRaw);
+
+        LoadParentOptions();
+    }
+
+    private void LoadParentOptions()
+    {
+        FatherOptions = SyncMgr!.DataList
+            .OfType<IIndividuals>()
+            .Where(x => x.DataID != Obj!.DataID)
+            .ToList();
+
+        MotherOptions = SyncMgr.DataList
+            .OfType<IIndividuals>()
+            .Where(x => x.DataID != Obj!.DataID)
+            .ToList();
+    }
+
+    private async Task SaveAsync()
+    {
+        if (Obj == null)
+            return;
+
+        var result = await Obj.SaveAsync(WorkingRaw);
+
+        if (!result.Success)
+            return;
+
+        Nav.NavigateTo($"/individual/{Obj.DataID}");
+    }
+
+    private string EarTag
+    {
+        get => Get<string>("ear_tag");
+        set => WorkingRaw["ear_tag"] = value;
+    }
+
+    private string NickName
+    {
+        get => Get<string>("nickname");
+        set => WorkingRaw["nickname"] = value;
+    }
+
+    private int Sex
+    {
+        get => Get<int>("sex");
+        set => WorkingRaw["sex"] = value;
+    }
+
+    private DateTime? BirthDate
+    {
+        get => Get<DateTime?>("birth_date");
+        set => WorkingRaw["birth_date"] = value;
+    }
+
+    private Guid? FatherId
+    {
+        get => Get<Guid?>("father_id");
+        set => WorkingRaw["father_id"] = value;
+    }
+
+    private Guid? MotherId
+    {
+        get => Get<Guid?>("mother_id");
+        set => WorkingRaw["mother_id"] = value;
+    }
+
+    private bool IsDeceased
+    {
+        get => Get<bool>("is_deceased");
+        set => WorkingRaw["is_deceased"] = value;
+    }
+
+    private string Remarks
+    {
+        get => Get<string>("remarks");
+        set => WorkingRaw["remarks"] = value;
+    }
+
+    private T Get<T>(string col)
+    {
+        if (!WorkingRaw.TryGetValue(col, out var value) || value == null)
+            return default!;
+
+        if (value is T t)
+            return t;
+
+        var targetType = Nullable.GetUnderlyingType(typeof(T)) ?? typeof(T);
+
+        if (targetType == typeof(Guid) && value is string s && Guid.TryParse(s, out var g))
+            return (T)(object)g;
+
+        if (targetType == typeof(DateTime) && value is string ds && DateTime.TryParse(ds, out var dt))
+            return (T)(object)dt;
+
+        return (T)Convert.ChangeType(value, targetType);
+    }
+}

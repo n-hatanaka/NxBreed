@@ -6,7 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.JSInterop;
 
-namespace NxBreed.Client.Pages.Auth
+namespace NxRebuild.Client.Pages.Auth
 {
     public class JwtAuthorizationMessageHandler : DelegatingHandler
     {

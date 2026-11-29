@@ -1,4 +1,4 @@
-﻿namespace NxBreed.Client.Pages.Auth {
+﻿namespace NxRebuild.Client.Pages.Auth {
     // Auth/SessionEvents.cs(新規)
     public class SessionEvents {
         private int _fired;

@@ -29,7 +29,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Folder Include="Pages\NxPrograms\DB\" />
     <Folder Include="wwwroot\js\" />
   </ItemGroup>
 
