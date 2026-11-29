@@ -1,0 +1,17 @@
+*.mdb
+
+.env
+.vs/
+output/
+publish/
+bin/
+obj/
+_bin/
+_obj/
+*.dll
+*.pdb
+*.cache
+*.json
+!.noai.json
+*.nuget
+!appsettings.json

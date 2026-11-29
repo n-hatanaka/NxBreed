@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\NxR_source_New\NxRebuild.Client\Pages\NxPrograms\DB\InMemoryDatabaseState.cs" Link="Pages\NxPrograms\DB\InMemoryDatabaseState.cs" />
+    <Compile Include="..\..\NxR_source_New\NxRebuild.Client\Pages\NxPrograms\DB\NetworkErrorHandler.cs" Link="Pages\NxPrograms\DB\NetworkErrorHandler.cs" />
+    <Compile Include="..\..\NxR_source_New\NxRebuild.Client\Pages\NxPrograms\DB\NxSyncControl.cs" Link="Pages\NxPrograms\DB\NxSyncControl.cs" />
+    <Compile Include="..\..\NxR_source_New\NxRebuild.Client\Pages\NxPrograms\DB\SyncBaseDataObj.cs" Link="Pages\NxPrograms\DB\SyncBaseDataObj.cs" />
+    <Compile Include="..\..\NxR_source_New\NxRebuild.Client\Pages\NxPrograms\DB\SyncBaseDataObjMgr.cs" Link="Pages\NxPrograms\DB\SyncBaseDataObjMgr.cs" />
+    <Compile Include="..\..\NxR_source_New\NxRebuild.Client\Pages\NxPrograms\DB\SyncScheduler.cs" Link="Pages\NxPrograms\DB\SyncScheduler.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Dapper" Version="2.1.100" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.Authorization" Version="10.0.15" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.15" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="10.0.15" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15" />
+    <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.15" />
+    <PackageReference Include="MudBlazor" Version="9.14.0" />
+    <PackageReference Include="Npgsql" Version="10.0.4" />
+    <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.23.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Folder Include="Pages\NxPrograms\DB\" />
+    <Folder Include="wwwroot\js\" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\NxBreed.Shared\NxBreed.Shared.csproj" />
+  </ItemGroup>
+
+</Project>

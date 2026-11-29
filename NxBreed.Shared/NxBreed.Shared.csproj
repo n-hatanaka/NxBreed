@@ -1,0 +1,28 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\NxR_source_New\NxRebuild.shared\APIResponseDtos.cs" Link="APIResponseDtos.cs" />
+    <Compile Include="..\..\NxR_source_New\NxRebuild.shared\BaseDataObj.cs" Link="BaseDataObj.cs" />
+    <Compile Include="..\..\NxR_source_New\NxRebuild.shared\BaseDataObjMgr.cs" Link="BaseDataObjMgr.cs" />
+    <Compile Include="..\..\NxR_source_New\NxRebuild.shared\ConvertedDBScms.cs" Link="ConvertedDBScms.cs" />
+    <Compile Include="..\..\NxR_source_New\NxRebuild.shared\LockState.cs" Link="LockState.cs" />
+    <Compile Include="..\..\NxR_source_New\NxRebuild.shared\NxObjsMetaReader.cs" Link="NxObjsMetaReader.cs" />
+    <Compile Include="..\..\NxR_source_New\NxRebuild.shared\NxTypeMapper.cs" Link="NxTypeMapper.cs" />
+    <Compile Include="..\..\NxR_source_New\NxRebuild.shared\NxValidator.cs" Link="NxValidator.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Dapper" Version="2.1.100" />
+    <PackageReference Include="Microsoft.AspNetCore.Components" Version="10.0.15" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.Authorization" Version="10.0.15" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15" />
+    <PackageReference Include="Npgsql" Version="10.0.4" />
+  </ItemGroup>
+
+</Project>

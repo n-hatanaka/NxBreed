@@ -1,0 +1,6 @@
+@NxBreed.Api_HostAddress = http://localhost:5121
+
+GET {{NxBreed.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

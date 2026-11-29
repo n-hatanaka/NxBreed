@@ -1,0 +1,17 @@
+[
+  {
+    "Name": "NxBreed-c/s",
+    "Projects": [
+      {
+        "Path": "..\\NxBreed.Api\\NxBreed.Api.csproj",
+        "Action": "Start",
+        "DebugTarget": "http"
+      },
+      {
+        "Path": "NxBreed.Client\\NxBreed.Client.csproj",
+        "Action": "Start",
+        "DebugTarget": "NxBreed.Client"
+      }
+    ]
+  }
+]

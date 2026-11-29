@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="NxBreed.Api/NxBreed.Api.csproj" />
+  <Project Path="NxBreed.Client/NxBreed.Client.csproj" Id="882caf7c-7741-439f-bc85-48de2e9a2cb4" />
+  <Project Path="NxBreed.Shared/NxBreed.Shared.csproj" />
+</Solution>

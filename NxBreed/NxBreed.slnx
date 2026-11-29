@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="../NxBreed.Api/NxBreed.Api.csproj" />
+  <Project Path="../NxBreed.Shared/NxBreed.Shared.csproj" />
+</Solution>
