@@ -15,7 +15,7 @@ namespace NxBreed.Client.Pages.NxPrograms.DB.SyncIndividuals
         : SyncBaseDataObjMgr<Individuals, SyncIndividuals, Guid>,
          ISyncIndividualsMgr
     {
-        public override string ApiRoute => "individuals";
+        public override string ApiRoute => "Individuals";
         public SyncIndividualsMgr(
                 IDbConnection db,
                 HttpClient http,
