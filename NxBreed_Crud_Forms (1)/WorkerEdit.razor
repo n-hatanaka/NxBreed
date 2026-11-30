@@ -1,0 +1,143 @@
+@page "/worker/{WorkerId:guid}"
+
+@using NxBreed.Shared.workerlist
+@using NxBreed.Client.Pages.NxPrograms.DB.SyncWorkerList
+
+@using NxRebuild.Client.Pages.Auth
+@using NxRebuild.Client.Pages.NxPrograms.DB
+@using Microsoft.AspNetCore.Components.Authorization
+@inject AuthenticationStateProvider AuthProvider
+@inject InMemoryDatabaseState DbState
+@inject NavigationManager Nav
+@inject HttpClient Http
+
+@if (Obj == null)
+{
+    <p>Loading...</p>
+}
+else
+{
+    <EditForm Model="@WorkingRaw">
+
+        <div class="row g-3">
+
+            <div class="col-md-6">
+                <label class="form-label">作業者名</label>
+                <InputText class="form-control"
+                           @bind-Value="WorkerName" />
+            </div>
+
+            <div class="col-12">
+
+                <button type="button"
+                        class="btn btn-primary"
+                        @onclick="SaveAsync">
+                    保存
+                </button>
+
+            </div>
+
+        </div>
+
+    </EditForm>
+}
+
+@code
+{
+    [Parameter]
+    public Guid WorkerId { get; set; }
+
+    private SyncWorkerListMgr? SyncMgr;
+
+    private IWorkerList? Obj;
+
+    private Dictionary<string, object?> WorkingRaw = new();
+
+
+
+    protected override async Task OnInitializedAsync()
+    {
+        var state = await AuthProvider.GetAuthenticationStateAsync();
+        var user = state.User;
+        var tenantCode = user.FindFirst("tenant_code")?.Value;
+
+        var db = DbState.Connection;
+        var customAuth = AuthProvider as CustomAuthStateProvider;
+
+        var tenantGuid = Guid.TryParse(tenantCode, out var tg) ? tg : Guid.Empty;
+
+        var userIdClaim = user.FindFirst(System.IdentityModel.Tokens.Jwt.JwtRegisteredClaimNames.Sub)
+                         ?? user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier);
+
+        Guid currentUserGuid = Guid.TryParse(userIdClaim?.Value, out var ug) ? ug : Guid.Empty;
+
+        SyncMgr = new SyncWorkerListMgr(db, Http, customAuth, tenantGuid, currentUserGuid);
+
+
+        if (WorkerId == Guid.Empty)
+        {
+            Obj = (IWorkerList)SyncMgr.CreateNewDataObj(default);
+        }
+        else
+        {
+            Obj = (IWorkerList?)SyncMgr.Get(WorkerId);
+
+            if (Obj == null)
+            {
+                await SyncMgr.SyncOnDemandAsync(
+                    new List<Guid> { WorkerId });
+
+                Obj = (IWorkerList?)SyncMgr.Get(WorkerId);
+            }
+        }
+
+        if (Obj == null)
+            return;
+
+        await Obj.DataOpenAsync();
+
+        Obj.CreateWorkingMemory(WorkingRaw);
+
+    }
+
+    private async Task SaveAsync()
+    {
+        if (Obj == null)
+            return;
+
+        var result = await Obj.SaveAsync(WorkingRaw);
+
+        if (!result.Success)
+            return;
+
+        Nav.NavigateTo($"/worker/{Obj.DataID}");
+    }
+
+    private string WorkerName
+    {
+        get => Get<string>("worker_name");
+        set => WorkingRaw["worker_name"] = value;
+    }
+
+    private T Get<T>(string col)
+    {
+        if (!WorkingRaw.TryGetValue(col, out var value) || value == null)
+            return default!;
+
+        if (value is T t)
+            return t;
+
+        var targetType = Nullable.GetUnderlyingType(typeof(T)) ?? typeof(T);
+
+        if (targetType == typeof(Guid) && value is string s && Guid.TryParse(s, out var g))
+            return (T)(object)g;
+
+        if (targetType == typeof(DateTime) && value is string ds && DateTime.TryParse(ds, out var dt))
+            return (T)(object)dt;
+
+        if (targetType == typeof(decimal) && value is string decs && decimal.TryParse(decs, out var dec))
+            return (T)(object)dec;
+
+        return (T)Convert.ChangeType(value, targetType);
+    }
+}

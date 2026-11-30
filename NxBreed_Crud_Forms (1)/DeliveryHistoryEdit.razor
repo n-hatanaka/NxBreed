@@ -1,0 +1,245 @@
+@page "/delivery-history/{DeliveryId:guid}"
+
+@using NxBreed.Shared.delivery_history
+@using NxBreed.Client.Pages.NxPrograms.DB.SyncDeliveryHistories
+@using NxBreed.Shared.individuals
+@using NxBreed.Client.Pages.NxPrograms.DB.SyncIndividuals
+@using NxBreed.Shared.workitems
+@using NxBreed.Client.Pages.NxPrograms.DB.SyncWorkItems
+
+@using NxRebuild.Client.Pages.Auth
+@using NxRebuild.Client.Pages.NxPrograms.DB
+@using Microsoft.AspNetCore.Components.Authorization
+@inject AuthenticationStateProvider AuthProvider
+@inject InMemoryDatabaseState DbState
+@inject NavigationManager Nav
+@inject HttpClient Http
+
+@if (Obj == null)
+{
+    <p>Loading...</p>
+}
+else
+{
+    <EditForm Model="@WorkingRaw">
+
+        <div class="row g-3">
+
+            <div class="col-md-4">
+                <label class="form-label">分娩日</label>
+                <InputDate class="form-control"
+                           @bind-Value="DeliveryDate" />
+            </div>
+
+            <div class="col-md-4">
+                <label class="form-label">母牛（個体）</label>
+                <select class="form-select"
+                        @bind="CowId">
+                    <option value="">（未設定）</option>
+                    @foreach (var x in CowOptions)
+                    {
+                        <option value="@x.DataID">
+                            @x.DataName
+                        </option>
+                    }
+                </select>
+            </div>
+
+            <div class="col-md-4">
+                <label class="form-label">作業</label>
+                <select class="form-select"
+                        @bind="WorkId">
+                    <option value="">（未設定）</option>
+                    @foreach (var x in WorkItemOptions)
+                    {
+                        <option value="@x.DataID">
+                            @x.DataName
+                        </option>
+                    }
+                </select>
+            </div>
+
+            <div class="col-md-6">
+                <label class="form-label">子牛耳標</label>
+                <InputText class="form-control"
+                           @bind-Value="CalfEarTag" />
+            </div>
+
+            <div class="col-md-6">
+                <label class="form-label">子牛雌雄</label>
+                <InputSelect class="form-select"
+                             @bind-Value="Sex">
+                    <option value="0">未設定</option>
+                    <option value="1">雄</option>
+                    <option value="2">雌</option>
+                    <option value="3">ﾌﾘｰﾏｰﾁﾝ</option>
+                </InputSelect>
+            </div>
+
+            <div class="col-12">
+                <label class="form-label">備考</label>
+                <InputTextArea class="form-control"
+                               rows="5"
+                               @bind-Value="Remarks" />
+            </div>
+
+            <div class="col-12">
+
+                <button type="button"
+                        class="btn btn-primary"
+                        @onclick="SaveAsync">
+                    保存
+                </button>
+
+            </div>
+
+        </div>
+
+    </EditForm>
+}
+
+@code
+{
+    [Parameter]
+    public Guid DeliveryId { get; set; }
+
+    private SyncDeliveryHistoriesMgr? SyncMgr;
+
+    private IDeliveryHistory? Obj;
+
+    private Dictionary<string, object?> WorkingRaw = new();
+
+    private SyncIndividualsMgr? CowMgr;
+    private List<IIndividuals> CowOptions = new();
+    private SyncWorkItemsMgr? WorkItemMgr;
+    private List<IWorkItems> WorkItemOptions = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        var state = await AuthProvider.GetAuthenticationStateAsync();
+        var user = state.User;
+        var tenantCode = user.FindFirst("tenant_code")?.Value;
+
+        var db = DbState.Connection;
+        var customAuth = AuthProvider as CustomAuthStateProvider;
+
+        var tenantGuid = Guid.TryParse(tenantCode, out var tg) ? tg : Guid.Empty;
+
+        var userIdClaim = user.FindFirst(System.IdentityModel.Tokens.Jwt.JwtRegisteredClaimNames.Sub)
+                         ?? user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier);
+
+        Guid currentUserGuid = Guid.TryParse(userIdClaim?.Value, out var ug) ? ug : Guid.Empty;
+
+        SyncMgr = new SyncDeliveryHistoriesMgr(db, Http, customAuth, tenantGuid, currentUserGuid);
+        CowMgr = new SyncIndividualsMgr(db, Http, customAuth, tenantGuid, currentUserGuid);
+        WorkItemMgr = new SyncWorkItemsMgr(db, Http, customAuth, tenantGuid, currentUserGuid);
+
+        if (DeliveryId == Guid.Empty)
+        {
+            Obj = (IDeliveryHistory)SyncMgr.CreateNewDataObj(default);
+        }
+        else
+        {
+            Obj = (IDeliveryHistory?)SyncMgr.Get(DeliveryId);
+
+            if (Obj == null)
+            {
+                await SyncMgr.SyncOnDemandAsync(
+                    new List<Guid> { DeliveryId });
+
+                Obj = (IDeliveryHistory?)SyncMgr.Get(DeliveryId);
+            }
+        }
+
+        if (Obj == null)
+            return;
+
+        await Obj.DataOpenAsync();
+
+        Obj.CreateWorkingMemory(WorkingRaw);
+
+        LoadLookupOptions();
+    }
+
+    private void LoadLookupOptions()
+    {
+        CowOptions = CowMgr!.DataList
+            .OfType<IIndividuals>()
+            .ToList();
+
+        WorkItemOptions = WorkItemMgr!.DataList
+            .OfType<IWorkItems>()
+            .ToList();
+    }
+
+    private async Task SaveAsync()
+    {
+        if (Obj == null)
+            return;
+
+        var result = await Obj.SaveAsync(WorkingRaw);
+
+        if (!result.Success)
+            return;
+
+        Nav.NavigateTo($"/delivery-history/{Obj.DataID}");
+    }
+
+    private DateTime? DeliveryDate
+    {
+        get => Get<DateTime?>("delivery_date");
+        set => WorkingRaw["delivery_date"] = value;
+    }
+
+    private Guid? CowId
+    {
+        get => Get<Guid?>("cow_id");
+        set => WorkingRaw["cow_id"] = value;
+    }
+
+    private Guid? WorkId
+    {
+        get => Get<Guid?>("work_id");
+        set => WorkingRaw["work_id"] = value;
+    }
+
+    private string CalfEarTag
+    {
+        get => Get<string>("calf_ear_tag");
+        set => WorkingRaw["calf_ear_tag"] = value;
+    }
+
+    private int Sex
+    {
+        get => Get<int>("sex");
+        set => WorkingRaw["sex"] = value;
+    }
+
+    private string Remarks
+    {
+        get => Get<string>("remarks");
+        set => WorkingRaw["remarks"] = value;
+    }
+
+    private T Get<T>(string col)
+    {
+        if (!WorkingRaw.TryGetValue(col, out var value) || value == null)
+            return default!;
+
+        if (value is T t)
+            return t;
+
+        var targetType = Nullable.GetUnderlyingType(typeof(T)) ?? typeof(T);
+
+        if (targetType == typeof(Guid) && value is string s && Guid.TryParse(s, out var g))
+            return (T)(object)g;
+
+        if (targetType == typeof(DateTime) && value is string ds && DateTime.TryParse(ds, out var dt))
+            return (T)(object)dt;
+
+        if (targetType == typeof(decimal) && value is string decs && decimal.TryParse(decs, out var dec))
+            return (T)(object)dec;
+
+        return (T)Convert.ChangeType(value, targetType);
+    }
+}

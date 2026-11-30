@@ -1,0 +1,261 @@
+@page "/aiet-history/{AihistId:guid}"
+
+@using NxBreed.Shared.aiet_history
+@using NxBreed.Client.Pages.NxPrograms.DB.SyncAietHistories
+@using NxBreed.Shared.individuals
+@using NxBreed.Client.Pages.NxPrograms.DB.SyncIndividuals
+@using NxBreed.Shared.workerlist
+@using NxBreed.Client.Pages.NxPrograms.DB.SyncWorkerList
+@using NxBreed.Shared.semen_embryo_list
+@using NxBreed.Client.Pages.NxPrograms.DB.SyncSemenEmbryoList
+@using NxBreed.Shared.workitems
+@using NxBreed.Client.Pages.NxPrograms.DB.SyncWorkItems
+
+@using NxRebuild.Client.Pages.Auth
+@using NxRebuild.Client.Pages.NxPrograms.DB
+@using Microsoft.AspNetCore.Components.Authorization
+@inject AuthenticationStateProvider AuthProvider
+@inject InMemoryDatabaseState DbState
+@inject NavigationManager Nav
+@inject HttpClient Http
+
+@if (Obj == null)
+{
+    <p>Loading...</p>
+}
+else
+{
+    <EditForm Model="@WorkingRaw">
+
+        <div class="row g-3">
+
+            <div class="col-md-4">
+                <label class="form-label">実施日</label>
+                <InputDate class="form-control"
+                           @bind-Value="InseminationDate" />
+            </div>
+
+            <div class="col-md-4">
+                <label class="form-label">個体</label>
+                <select class="form-select"
+                        @bind="CowId">
+                    <option value="">（未設定）</option>
+                    @foreach (var x in CowOptions)
+                    {
+                        <option value="@x.DataID">
+                            @x.DataName
+                        </option>
+                    }
+                </select>
+            </div>
+
+            <div class="col-md-4">
+                <label class="form-label">作業区分</label>
+                <select class="form-select"
+                        @bind="WorkId">
+                    <option value="">（未設定）</option>
+                    @foreach (var x in WorkItemOptions)
+                    {
+                        <option value="@x.DataID">
+                            @x.DataName
+                        </option>
+                    }
+                </select>
+            </div>
+
+            <div class="col-md-6">
+                <label class="form-label">使用精液・受精卵</label>
+                <select class="form-select"
+                        @bind="SemEmbId">
+                    <option value="">（未設定）</option>
+                    @foreach (var x in SemEmbOptions)
+                    {
+                        <option value="@x.DataID">
+                            @x.DataName
+                        </option>
+                    }
+                </select>
+            </div>
+
+            <div class="col-md-6">
+                <label class="form-label">作業者</label>
+                <select class="form-select"
+                        @bind="WorkerId">
+                    <option value="">（未設定）</option>
+                    @foreach (var x in WorkerOptions)
+                    {
+                        <option value="@x.DataID">
+                            @x.DataName
+                        </option>
+                    }
+                </select>
+            </div>
+
+            <div class="col-12">
+
+                <button type="button"
+                        class="btn btn-primary"
+                        @onclick="SaveAsync">
+                    保存
+                </button>
+
+            </div>
+
+        </div>
+
+    </EditForm>
+}
+
+@code
+{
+    [Parameter]
+    public Guid AihistId { get; set; }
+
+    private SyncAietHistoriesMgr? SyncMgr;
+
+    private IAietHistory? Obj;
+
+    private Dictionary<string, object?> WorkingRaw = new();
+
+    private SyncIndividualsMgr? CowMgr;
+    private List<IIndividuals> CowOptions = new();
+    private SyncWorkerListMgr? WorkerMgr;
+    private List<IWorkerList> WorkerOptions = new();
+    private SyncSemenEmbryoListMgr? SemEmbMgr;
+    private List<ISemenEmbryoList> SemEmbOptions = new();
+    private SyncWorkItemsMgr? WorkItemMgr;
+    private List<IWorkItems> WorkItemOptions = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        var state = await AuthProvider.GetAuthenticationStateAsync();
+        var user = state.User;
+        var tenantCode = user.FindFirst("tenant_code")?.Value;
+
+        var db = DbState.Connection;
+        var customAuth = AuthProvider as CustomAuthStateProvider;
+
+        var tenantGuid = Guid.TryParse(tenantCode, out var tg) ? tg : Guid.Empty;
+
+        var userIdClaim = user.FindFirst(System.IdentityModel.Tokens.Jwt.JwtRegisteredClaimNames.Sub)
+                         ?? user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier);
+
+        Guid currentUserGuid = Guid.TryParse(userIdClaim?.Value, out var ug) ? ug : Guid.Empty;
+
+        SyncMgr = new SyncAietHistoriesMgr(db, Http, customAuth, tenantGuid, currentUserGuid);
+        CowMgr = new SyncIndividualsMgr(db, Http, customAuth, tenantGuid, currentUserGuid);
+        WorkerMgr = new SyncWorkerListMgr(db, Http, customAuth, tenantGuid, currentUserGuid);
+        SemEmbMgr = new SyncSemenEmbryoListMgr(db, Http, customAuth, tenantGuid, currentUserGuid);
+        WorkItemMgr = new SyncWorkItemsMgr(db, Http, customAuth, tenantGuid, currentUserGuid);
+
+        if (AihistId == Guid.Empty)
+        {
+            Obj = (IAietHistory)SyncMgr.CreateNewDataObj(default);
+        }
+        else
+        {
+            Obj = (IAietHistory?)SyncMgr.Get(AihistId);
+
+            if (Obj == null)
+            {
+                await SyncMgr.SyncOnDemandAsync(
+                    new List<Guid> { AihistId });
+
+                Obj = (IAietHistory?)SyncMgr.Get(AihistId);
+            }
+        }
+
+        if (Obj == null)
+            return;
+
+        await Obj.DataOpenAsync();
+
+        Obj.CreateWorkingMemory(WorkingRaw);
+
+        LoadLookupOptions();
+    }
+
+    private void LoadLookupOptions()
+    {
+        CowOptions = CowMgr!.DataList
+            .OfType<IIndividuals>()
+            .ToList();
+
+        WorkerOptions = WorkerMgr!.DataList
+            .OfType<IWorkerList>()
+            .ToList();
+
+        SemEmbOptions = SemEmbMgr!.DataList
+            .OfType<ISemenEmbryoList>()
+            .ToList();
+
+        WorkItemOptions = WorkItemMgr!.DataList
+            .OfType<IWorkItems>()
+            .ToList();
+    }
+
+    private async Task SaveAsync()
+    {
+        if (Obj == null)
+            return;
+
+        var result = await Obj.SaveAsync(WorkingRaw);
+
+        if (!result.Success)
+            return;
+
+        Nav.NavigateTo($"/aiet-history/{Obj.DataID}");
+    }
+
+    private DateTime? InseminationDate
+    {
+        get => Get<DateTime?>("insemination_date");
+        set => WorkingRaw["insemination_date"] = value;
+    }
+
+    private Guid? CowId
+    {
+        get => Get<Guid?>("cow_id");
+        set => WorkingRaw["cow_id"] = value;
+    }
+
+    private Guid? WorkId
+    {
+        get => Get<Guid?>("work_id");
+        set => WorkingRaw["work_id"] = value;
+    }
+
+    private Guid? SemEmbId
+    {
+        get => Get<Guid?>("sem_emb_id");
+        set => WorkingRaw["sem_emb_id"] = value;
+    }
+
+    private Guid? WorkerId
+    {
+        get => Get<Guid?>("worker_id");
+        set => WorkingRaw["worker_id"] = value;
+    }
+
+    private T Get<T>(string col)
+    {
+        if (!WorkingRaw.TryGetValue(col, out var value) || value == null)
+            return default!;
+
+        if (value is T t)
+            return t;
+
+        var targetType = Nullable.GetUnderlyingType(typeof(T)) ?? typeof(T);
+
+        if (targetType == typeof(Guid) && value is string s && Guid.TryParse(s, out var g))
+            return (T)(object)g;
+
+        if (targetType == typeof(DateTime) && value is string ds && DateTime.TryParse(ds, out var dt))
+            return (T)(object)dt;
+
+        if (targetType == typeof(decimal) && value is string decs && decimal.TryParse(decs, out var dec))
+            return (T)(object)dec;
+
+        return (T)Convert.ChangeType(value, targetType);
+    }
+}

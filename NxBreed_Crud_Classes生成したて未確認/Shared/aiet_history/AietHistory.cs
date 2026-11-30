@@ -15,7 +15,7 @@ namespace NxBreed.Shared.aiet_history
         PriTblPKColList = new[] { "aihist_id", "tenant_code" },
         WorkPriTable = "aiet_history",
 
-        NameCol = "insemination_date",
+        NameCol = "",
         IdCol = "aihist_id",
         UpdateAtCol = "updated_at",
         LockedAtCol = "locked_at",
@@ -24,7 +24,7 @@ namespace NxBreed.Shared.aiet_history
 
         LockTimeOutSec = 600,
 
-        DataType = NxDataType.Cow,
+        DataType = NxDataType.AietHistory,
         RootName = "AI・ET履歴"
     )]
     public class AietHistory : BaseDataObj<Guid>, IAietHistory

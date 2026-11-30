@@ -1,0 +1,200 @@
+@page "/bcs-record/{BcsRecId:guid}"
+
+@using NxBreed.Shared.bcs_records
+@using NxBreed.Client.Pages.NxPrograms.DB.SyncBcsRecords
+@using NxBreed.Shared.individuals
+@using NxBreed.Client.Pages.NxPrograms.DB.SyncIndividuals
+
+@using NxRebuild.Client.Pages.Auth
+@using NxRebuild.Client.Pages.NxPrograms.DB
+@using Microsoft.AspNetCore.Components.Authorization
+@inject AuthenticationStateProvider AuthProvider
+@inject InMemoryDatabaseState DbState
+@inject NavigationManager Nav
+@inject HttpClient Http
+
+@if (Obj == null)
+{
+    <p>Loading...</p>
+}
+else
+{
+    <EditForm Model="@WorkingRaw">
+
+        <div class="row g-3">
+
+            <div class="col-md-6">
+                <label class="form-label">個体</label>
+                <select class="form-select"
+                        @bind="CowId">
+                    <option value="">（未設定）</option>
+                    @foreach (var x in CowOptions)
+                    {
+                        <option value="@x.DataID">
+                            @x.DataName
+                        </option>
+                    }
+                </select>
+            </div>
+
+            <div class="col-md-6">
+                <label class="form-label">記録日</label>
+                <InputDate class="form-control"
+                           @bind-Value="RecordDate" />
+            </div>
+
+            <div class="col-md-4">
+                <label class="form-label">BCSスコア</label>
+                <InputNumber class="form-control"
+                             step="0.25"
+                             @bind-Value="BcsScore" />
+            </div>
+
+            <div class="col-12">
+                <label class="form-label">備考</label>
+                <InputTextArea class="form-control"
+                               rows="5"
+                               @bind-Value="Remarks" />
+            </div>
+
+            <div class="col-12">
+
+                <button type="button"
+                        class="btn btn-primary"
+                        @onclick="SaveAsync">
+                    保存
+                </button>
+
+            </div>
+
+        </div>
+
+    </EditForm>
+}
+
+@code
+{
+    [Parameter]
+    public Guid BcsRecId { get; set; }
+
+    private SyncBcsRecordsMgr? SyncMgr;
+
+    private IBcsRecord? Obj;
+
+    private Dictionary<string, object?> WorkingRaw = new();
+
+    private SyncIndividualsMgr? CowMgr;
+    private List<IIndividuals> CowOptions = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        var state = await AuthProvider.GetAuthenticationStateAsync();
+        var user = state.User;
+        var tenantCode = user.FindFirst("tenant_code")?.Value;
+
+        var db = DbState.Connection;
+        var customAuth = AuthProvider as CustomAuthStateProvider;
+
+        var tenantGuid = Guid.TryParse(tenantCode, out var tg) ? tg : Guid.Empty;
+
+        var userIdClaim = user.FindFirst(System.IdentityModel.Tokens.Jwt.JwtRegisteredClaimNames.Sub)
+                         ?? user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier);
+
+        Guid currentUserGuid = Guid.TryParse(userIdClaim?.Value, out var ug) ? ug : Guid.Empty;
+
+        SyncMgr = new SyncBcsRecordsMgr(db, Http, customAuth, tenantGuid, currentUserGuid);
+        CowMgr = new SyncIndividualsMgr(db, Http, customAuth, tenantGuid, currentUserGuid);
+
+        if (BcsRecId == Guid.Empty)
+        {
+            Obj = (IBcsRecord)SyncMgr.CreateNewDataObj(default);
+        }
+        else
+        {
+            Obj = (IBcsRecord?)SyncMgr.Get(BcsRecId);
+
+            if (Obj == null)
+            {
+                await SyncMgr.SyncOnDemandAsync(
+                    new List<Guid> { BcsRecId });
+
+                Obj = (IBcsRecord?)SyncMgr.Get(BcsRecId);
+            }
+        }
+
+        if (Obj == null)
+            return;
+
+        await Obj.DataOpenAsync();
+
+        Obj.CreateWorkingMemory(WorkingRaw);
+
+        LoadLookupOptions();
+    }
+
+    private void LoadLookupOptions()
+    {
+        CowOptions = CowMgr!.DataList
+            .OfType<IIndividuals>()
+            .ToList();
+    }
+
+    private async Task SaveAsync()
+    {
+        if (Obj == null)
+            return;
+
+        var result = await Obj.SaveAsync(WorkingRaw);
+
+        if (!result.Success)
+            return;
+
+        Nav.NavigateTo($"/bcs-record/{Obj.DataID}");
+    }
+
+    private Guid? CowId
+    {
+        get => Get<Guid?>("cow_id");
+        set => WorkingRaw["cow_id"] = value;
+    }
+
+    private DateTime? RecordDate
+    {
+        get => Get<DateTime?>("record_date");
+        set => WorkingRaw["record_date"] = value;
+    }
+
+    private decimal? BcsScore
+    {
+        get => Get<decimal?>("bcs_score");
+        set => WorkingRaw["bcs_score"] = value;
+    }
+
+    private string Remarks
+    {
+        get => Get<string>("remarks");
+        set => WorkingRaw["remarks"] = value;
+    }
+
+    private T Get<T>(string col)
+    {
+        if (!WorkingRaw.TryGetValue(col, out var value) || value == null)
+            return default!;
+
+        if (value is T t)
+            return t;
+
+        var targetType = Nullable.GetUnderlyingType(typeof(T)) ?? typeof(T);
+
+        if (targetType == typeof(Guid) && value is string s && Guid.TryParse(s, out var g))
+            return (T)(object)g;
+
+        if (targetType == typeof(DateTime) && value is string ds && DateTime.TryParse(ds, out var dt))
+            return (T)(object)dt;
+
+        if (targetType == typeof(decimal) && value is string decs && decimal.TryParse(decs, out var dec))
+            return (T)(object)dec;
+
+        return (T)Convert.ChangeType(value, targetType);
+    }
+}

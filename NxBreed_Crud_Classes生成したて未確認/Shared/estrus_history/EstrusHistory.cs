@@ -15,7 +15,7 @@ namespace NxBreed.Shared.estrus_history
         PriTblPKColList = new[] { "est_his_id", "tenant_code" },
         WorkPriTable = "estrus_history",
 
-        NameCol = "est_his_date",
+        NameCol = "",
         IdCol = "est_his_id",
         UpdateAtCol = "updated_at",
         LockedAtCol = "locked_at",

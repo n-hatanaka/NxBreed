@@ -15,7 +15,7 @@ namespace NxBreed.Shared.pregnancy_history
         PriTblPKColList = new[] { "pregnancy_id", "tenant_code" },
         WorkPriTable = "pregnancy_history",
 
-        NameCol = "record_date",
+        NameCol = "",
         IdCol = "pregnancy_id",
         UpdateAtCol = "updated_at",
         LockedAtCol = "locked_at",

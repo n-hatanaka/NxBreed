@@ -15,7 +15,7 @@ namespace NxBreed.Shared.bcs_records
         PriTblPKColList = new[] { "bcs_rec_id", "tenant_code" },
         WorkPriTable = "bcs_record",
 
-        NameCol = "record_date",
+        NameCol = "",
         IdCol = "bcs_rec_id",
         UpdateAtCol = "updated_at",
         LockedAtCol = "locked_at",
@@ -24,7 +24,7 @@ namespace NxBreed.Shared.bcs_records
 
         LockTimeOutSec = 600,
 
-        DataType = NxDataType.Cow,
+        DataType = NxDataType.bcs,
         RootName = "BCS記録"
     )]
     public class BcsRecord : BaseDataObj<Guid>, IBcsRecord

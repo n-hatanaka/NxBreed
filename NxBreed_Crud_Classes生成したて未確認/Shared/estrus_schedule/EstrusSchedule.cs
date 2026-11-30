@@ -15,7 +15,7 @@ namespace NxBreed.Shared.estrus_schedule
         PriTblPKColList = new[] { "est_sche_id", "tenant_code" },
         WorkPriTable = "estrus_schedule",
 
-        NameCol = "est_sche_date",
+        NameCol = "",
         IdCol = "est_sche_id",
         UpdateAtCol = "updated_at",
         LockedAtCol = "locked_at",

@@ -15,7 +15,7 @@ namespace NxBreed.Shared.delivery_history
         PriTblPKColList = new[] { "delivery_id", "tenant_code" },
         WorkPriTable = "delivery_history",
 
-        NameCol = "delivery_date",
+        NameCol = "",
         IdCol = "delivery_id",
         UpdateAtCol = "updated_at",
         LockedAtCol = "locked_at",
@@ -24,7 +24,7 @@ namespace NxBreed.Shared.delivery_history
 
         LockTimeOutSec = 600,
 
-        DataType = NxDataType.Cow,
+        DataType = NxDataType.Delivery,
         RootName = "分娩履歴"
     )]
     public class DeliveryHistory : BaseDataObj<Guid>, IDeliveryHistory
