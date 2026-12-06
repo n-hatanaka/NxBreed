@@ -39,18 +39,20 @@
             <p>データベース初期化中</p>
         }
 
-        <MudCard Class="mt-8 pa-4" Style="background-color: #fafafa; border: 1px dashed #ccc;">
+        <MudCard Class="mt-8 pa-4" Style="background-color: #fafafa; border: 1px dashed #ccc; width: 100%;">
             <MudText Typo="Typo.h6" Color="Color.Primary">👁 目隠し解除：簡易SQLコンソール</MudText>
-            <MudText Typo="Typo.caption">※インメモリDBに対して任意のSQL（SELECTなど）を実行できます。</MudText>
+            <MudText Typo="Typo.caption" Class="d-block mb-2">※インメモリDBに対して任意のSQL（SELECTなど）を実行できます。</MudText>
 
             <MudTextField T="string"
                           @bind-Value="sqlQuery"
                           Label="SQLクエリを入力"
                           Variant="Variant.Outlined"
-                          Lines="3"
-                          Class="mt-2" />
+                          Lines="4"
+                          FullWidth="true"
+                          Class="mt-2"
+                          Style="background-color: #ffffff; font-family: Consolas, 'Courier New', monospace;" />
 
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="ExecuteQuery" Class="mt-2">SQL実行</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="ExecuteQuery" Class="mt-3">SQL実行</MudButton>
 
             @if (!string.IsNullOrEmpty(queryError))
             {
@@ -59,13 +61,13 @@
 
             @if (queryResult != null && queryResult.Any())
             {
-                <div style="overflow-x: auto; max-height: 300px; margin-top: 15px;">
+                <div style="overflow-x: auto; max-height: 360px; margin-top: 15px; border: 1px solid #ccc;">
                     <table style="width: 100%; border-collapse: collapse; background-color: white; font-size: 13px;">
                         <thead>
                             <tr style="background-color: #e0e0e0;">
                                 @foreach (var header in headers)
                                 {
-                                    <th style="border: 1px solid #ccc; padding: 6px; text-align: left;">@header</th>
+                                    <th style="border: 1px solid #ccc; padding: 6px 8px; text-align: left; white-space: nowrap;">@header</th>
                                 }
                             </tr>
                         </thead>
@@ -75,7 +77,7 @@
                                 <tr>
                                     @foreach (var header in headers)
                                     {
-                                        <td style="border: 1px solid #ccc; padding: 6px;">
+                                        <td style="border: 1px solid #ccc; padding: 6px 8px; white-space: nowrap;">
                                             @row[header]?.ToString()
                                         </td>
                                     }
@@ -143,7 +145,7 @@
                 initMessage = "マスタ同期中...";
                 StateHasChanged();
 
-                // var masterTables = new List<string> { "ColName", "gun_m" };
+                var masterTables = new List<string> { "individuals" };
                 // await DbState.SyncMasterDataAsync(Http, masterTables, tenantCode);
 
                 var customAuth = AuthProvider as CustomAuthStateProvider;

@@ -1,5 +1,5 @@
 *.mdb
-
+*.csv
 .env
 .vs/
 output/

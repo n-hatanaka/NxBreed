@@ -15,6 +15,24 @@ Table individuals {
   tenant_code   uuid
 }
 
+// 個体ステータス
+Table cow_status {
+  cow_id                  uuid         [pk, note: '個体ID']
+  parity                  int          [note: '産次']
+  is_dry                  boolean      [note: '乾乳中']
+  is_pregnant             boolean      [note: '受胎']
+  is_excluded             boolean      [note: '除外フラグ（死亡・転出・対象外）']
+  last_insemination_date  timestamp    [note: '最終受精日（受胎したらその日が入る、その前の授精で受胎しているケースもある）']
+  last_ai_record_id       uuid         [note: '最終授精記録ID（受胎したらそのIDが入る)']
+  last_delivery_date      timestamp    [note: '最終分娩日']
+  next_estrus_date        timestamp    [note: '次回発情予定日']
+  bcs_score               decimal(3,2) [note: 'BCS(最新の)']
+  updated_at              timestamp
+  locked_by               uuid
+  locked_at               timestamp
+  tenant_code             uuid
+}
+
 Table bcs_record {
   bcs_rec_id        uuid [pk]
   cow_id        uuid

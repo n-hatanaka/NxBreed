@@ -25,7 +25,7 @@ namespace NxRebuild.Api.Controllers {
         
         // クライアントがSyncmgrを通さず同期してよいマスタテーブルだけを列挙する(すべて tenant_code 列を持つこと)
         private static readonly HashSet<string> AllowedTables =
-            new(StringComparer.Ordinal) { "" };
+            new(StringComparer.Ordinal) { "individuals" };
 
         [HttpGet("data/{tableName}/{tenant_code}")]
         public async Task<IActionResult> GetTableData(string tableName, string tenant_code) {

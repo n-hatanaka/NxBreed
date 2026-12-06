@@ -105,13 +105,13 @@
         var customAuth = AuthProvider as CustomAuthStateProvider;
         var state = await AuthProvider.GetAuthenticationStateAsync();
         var user = state.User;
-        var tenantCode = user.FindFirst("tenant_code")?.Value;
-        var tenantGuid = Guid.TryParse(tenantCode, out var tg) ? tg : Guid.Empty;
+        var tenantClaim = user.FindFirst("tenant_code")?.Value;
+        tenantCode = Guid.TryParse(tenantClaim, out var tg) ? tg : Guid.Empty;   // フィールドへ代入
 
         var userIdClaim = user.FindFirst(System.IdentityModel.Tokens.Jwt.JwtRegisteredClaimNames.Sub)
                          ?? user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier);
+        currentUserId = Guid.TryParse(userIdClaim?.Value, out var ug) ? ug : Guid.Empty;   // フィールドへ代入
 
-        Guid currentUserGuid = Guid.TryParse(userIdClaim?.Value, out var ug) ? ug : Guid.Empty;
         DBcon = DbState.Connection;
         await RecreateAndLoadAsync();
     }
@@ -129,8 +129,6 @@
     {
         try
         {
-            // AuthStateProvider から tenantCode / currentUserId を取得する実装に合わせて調整
-            var (tenantCode, currentUserId) = await ResolveContextAsync();
             return new SyncIndividualsMgr(DBcon, Http, AuthProvider, tenantCode, currentUserId);
         }
         catch (Exception ex)
@@ -140,12 +138,6 @@
         }
     }
 
-    private Task<(Guid tenantCode, Guid currentUserId)> ResolveContextAsync()
-    {
-        // CustomAuthStateProvider 側のプロパティ名に合わせて差し替え
-        // 例: AuthStateProvider.TenantCode / AuthStateProvider.CurrentUserId
-        return Task.FromResult((Guid.Empty, Guid.Empty));
-    }
 
     private async Task ReloadAsync()
     {
@@ -166,6 +158,8 @@
         await LoadPageAsync();
     }
 
+    private bool _initialized;
+
     private async Task LoadPageAsync()
     {
         if (_syncMgr is null) return;
@@ -174,14 +168,14 @@
         _errorMessage = null;
         try
         {
-            var query = new RecordQuery
+            if (!_initialized)
             {
-                PageIndex = _pageIndex,
-                PageSize = PageSize
-            };
+                await _syncMgr.InitializeAsync(null);   // ローカルDBの読み込みは1回だけ
+                _initialized = true;
+            }
 
-            await _syncMgr.InitializeAsync(query);
-            
+            var query = new RecordQuery { PageIndex = _pageIndex, PageSize = PageSize };
+            await _syncMgr.SyncData(query);
         }
         catch (Exception ex)
         {
@@ -195,10 +189,8 @@
 
     private void DisposeSyncMgr()
     {
-        if (_syncMgr is IDisposable disposable)
-        {
-            disposable.Dispose();
-        }
+        _initialized = false;   // Mgr を作り直すときは初期化し直す
+        if (_syncMgr is IDisposable disposable) disposable.Dispose();
         _syncMgr = null;
     }
 
