@@ -27,105 +27,113 @@
             <MudProgressCircular Indeterminate="true" Color="Color.Primary" Size="Size.Large" />
             <p style="margin-top: 15px; font-weight: bold;">@initMessage</p>
         </div>
-        @* 初期化中はここで描画を止める *@
-        return;
-    }
-
-    @if (DbState.IsInitialized)
-    {
-        <p style="color:green">インメモリDB準備完了！</p>
     }
     else
     {
-        <p>データベース初期化中</p>
-    }
-
-
-    <MudCard Class="mt-8 pa-4" Style="background-color: #fafafa; border: 1px dashed #ccc;">
-        <MudText Typo="Typo.h6" Color="Color.Primary">👁 目隠し解除：簡易SQLコンソール</MudText>
-        <MudText Typo="Typo.caption">※インメモリDBに対して任意のSQL（SELECTなど）を実行できます。</MudText>
-
-        <MudTextField T="string"
-                      @bind-Value="sqlQuery"
-                      Label="SQLクエリを入力"
-                      Variant="Variant.Outlined"
-                      Lines="3"
-                      Class="mt-2" />
-
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="ExecuteQuery" Class="mt-2">SQL実行</MudButton>
-
-        @if (!string.IsNullOrEmpty(queryError))
+        @if (DbState.IsInitialized)
         {
-            <MudText Color="Color.Error" Class="mt-2">⚠️ @queryError</MudText>
+            <p style="color:green">インメモリDB準備完了！</p>
+        }
+        else
+        {
+            <p>データベース初期化中</p>
         }
 
-        @if (queryResult != null && queryResult.Any())
-        {
-            <div style="overflow-x: auto; max-height: 300px; margin-top: 15px;">
-                <table style="width: 100%; border-collapse: collapse; background-color: white; font-size: 13px;">
-                    <thead>
-                        <tr style="background-color: #e0e0e0;">
-                            @foreach (var header in headers)
-                            {
-                                <th style="border: 1px solid #ccc; padding: 6px; text-align: left;">@header</th>
-                            }
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var row in queryResult)
-                        {
-                            <tr>
+        <MudCard Class="mt-8 pa-4" Style="background-color: #fafafa; border: 1px dashed #ccc;">
+            <MudText Typo="Typo.h6" Color="Color.Primary">👁 目隠し解除：簡易SQLコンソール</MudText>
+            <MudText Typo="Typo.caption">※インメモリDBに対して任意のSQL（SELECTなど）を実行できます。</MudText>
+
+            <MudTextField T="string"
+                          @bind-Value="sqlQuery"
+                          Label="SQLクエリを入力"
+                          Variant="Variant.Outlined"
+                          Lines="3"
+                          Class="mt-2" />
+
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="ExecuteQuery" Class="mt-2">SQL実行</MudButton>
+
+            @if (!string.IsNullOrEmpty(queryError))
+            {
+                <MudText Color="Color.Error" Class="mt-2">⚠️ @queryError</MudText>
+            }
+
+            @if (queryResult != null && queryResult.Any())
+            {
+                <div style="overflow-x: auto; max-height: 300px; margin-top: 15px;">
+                    <table style="width: 100%; border-collapse: collapse; background-color: white; font-size: 13px;">
+                        <thead>
+                            <tr style="background-color: #e0e0e0;">
                                 @foreach (var header in headers)
                                 {
-                                    <td style="border: 1px solid #ccc; padding: 6px;">
-                                        @row[header]?.ToString()
-                                    </td>
+                                    <th style="border: 1px solid #ccc; padding: 6px; text-align: left;">@header</th>
                                 }
                             </tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
-        }
-    </MudCard>
+                        </thead>
+                        <tbody>
+                            @foreach (var row in queryResult)
+                            {
+                                <tr>
+                                    @foreach (var header in headers)
+                                    {
+                                        <td style="border: 1px solid #ccc; padding: 6px;">
+                                            @row[header]?.ToString()
+                                        </td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </MudCard>
+    }
 </MudContainer>
 
 @code {
-
-    HttpClient Http;
+    private HttpClient? Http;
 
     private bool isInitializing = true;
     private string initMessage = "初期化開始...";
+
     protected override void OnInitialized()
     {
         Http = ClientFactory.CreateClient("SecureClient");
     }
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (firstRender)
         {
             await InitializeAsync();
-            StateHasChanged();
         }
     }
 
     private async Task InitializeAsync()
     {
+        isInitializing = true;
         initMessage = "認証状態確認中...";
         StateHasChanged();
 
-        var state = await AuthProvider.GetAuthenticationStateAsync();
-        var user = state.User;
-        var tenantCode = user.FindFirst("tenant_code")?.Value;
-
-        if (user.Identity is { IsAuthenticated: true } && !DbState.IsInitialized)
+        try
         {
-            try
+            var state = await AuthProvider.GetAuthenticationStateAsync();
+            var user = state.User;
+            var tenantCode = user.FindFirst("tenant_code")?.Value;
+
+            if (user.Identity is not { IsAuthenticated: true })
+            {
+                initMessage = "未認証状態です。";
+                isInitializing = false;
+                StateHasChanged();
+                return;
+            }
+
+            if (!DbState.IsInitialized)
             {
                 initMessage = "スキーマ取得中...";
                 StateHasChanged();
 
-                string jsonResult = await Http.GetStringAsync("api/GetScm");
+                string jsonResult = await Http!.GetStringAsync("api/GetScm");
 
                 initMessage = "インメモリDB構築中...";
                 StateHasChanged();
@@ -135,11 +143,8 @@
                 initMessage = "マスタ同期中...";
                 StateHasChanged();
 
-                //var masterTables = new List<string> { "ColName", "gun_m" };// "Zmst", "tan_m",
-                //await DbState.SyncMasterDataAsync(Http, masterTables, tenantCode);
-
-                //initMessage = "栄養素プロパティ初期化中...";
-                StateHasChanged();
+                // var masterTables = new List<string> { "ColName", "gun_m" };
+                // await DbState.SyncMasterDataAsync(Http, masterTables, tenantCode);
 
                 var customAuth = AuthProvider as CustomAuthStateProvider;
                 var tenantGuid = Guid.TryParse(tenantCode, out var tg) ? tg : Guid.Empty;
@@ -148,17 +153,19 @@
                                  ?? user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier);
 
                 Guid currentUserGuid = Guid.TryParse(userIdClaim?.Value, out var ug) ? ug : Guid.Empty;
+            }
 
-            }
-            catch (Exception ex)
-            {
-                initMessage = $"初期化エラー: {ex.Message}";
-                StateHasChanged();
-            }
+            initMessage = "初期化完了！";
+            isInitializing = false;
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+            initMessage = $"初期化エラー: {ex.Message}";
+            isInitializing = false;
+            StateHasChanged();
         }
     }
-
-
 
     private string sqlQuery = "SELECT name, tbl_name FROM sqlite_master WHERE type='table';";
     private string queryError = string.Empty;

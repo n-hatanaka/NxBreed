@@ -47,6 +47,9 @@ builder.Services.AddScoped(sp =>
     sp.GetRequiredService<IHttpClientFactory>()
         .CreateClient("SecureClient"));
 
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddMudServices();
+
 // ★ インメモリDB管理サービスをシングルトンとして登録
 builder.Services.AddSingleton<InMemoryDatabaseState>();
 

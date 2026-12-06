@@ -1,0 +1,209 @@
+﻿@page "/individuals"
+@implements IDisposable
+@using System.Data
+@using NxRebuild.Client.Pages.Auth
+@using NxBreed.Client.Pages.NxPrograms.DB.SyncIndividuals
+@using NxBreed.Shared.individuals
+@using NxRebuild.shared
+@using NxRebuild.Client.Pages.NxPrograms.DB
+
+@inject InMemoryDatabaseState DbState
+@inject HttpClient Http
+@inject CustomAuthStateProvider AuthProvider
+
+<MudContainer MaxWidth="MaxWidth.Small" Class="pa-3">
+    <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Class="mb-2">
+        <MudText Typo="Typo.h6">個体情報</MudText>
+        <MudButton Variant="Variant.Outlined"
+                   Size="Size.Small"
+                   Disabled="_isLoading"
+                   OnClick="ReloadAsync">
+            再読込
+        </MudButton>
+    </MudStack>
+
+    @if (!string.IsNullOrWhiteSpace(_errorMessage))
+    {
+        <MudAlert Severity="Severity.Error" Dense="true" Class="mb-2">@_errorMessage</MudAlert>
+    }
+
+    @if ((_syncMgr?.DataList?.Count() ?? 0) > 0 )
+    {
+        <MudStack Spacing="2">
+            @foreach (SyncIndividuals item in _syncMgr.DataList)
+            {
+                <MudPaper Class="pa-3" Elevation="1">
+                    <MudStack Spacing="1">
+                        <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center">
+                            <MudText Typo="Typo.subtitle2">
+                                @(string.IsNullOrWhiteSpace(item.Nickname) ? "(名号なし)" : item.Nickname)
+                                <MudText Typo="Typo.caption" Color="Color.Secondary" Inline="true">
+                                    ／ 耳標: @(string.IsNullOrWhiteSpace(item.EarTag) ? "-" : item.EarTag)
+                                </MudText>
+                            </MudText>
+                            @if (item.IsDeceased)
+                            {
+                                <MudChip T="string" Size="Size.Small" Color="Color.Default" Variant="Variant.Outlined">
+                                    死亡・転出
+                                </MudChip>
+                            }
+                        </MudStack>
+
+                        <MudText Typo="Typo.body2" Color="Color.Secondary">
+                            性別: @item.SexLabel ／ 生年月日: @item.BirthDateText
+                        </MudText>
+
+                        @if (!string.IsNullOrWhiteSpace(item.Remarks))
+                        {
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">
+                                備考: @item.Remarks
+                            </MudText>
+                        }
+                    </MudStack>
+                </MudPaper>
+            }
+        </MudStack>
+    }
+    else
+    {
+        <MudPaper Class="pa-4 text-center" Elevation="1">
+            <MudText Typo="Typo.body2" Color="Color.Secondary">表示するデータがありません</MudText>
+        </MudPaper>
+    }
+
+    <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Class="mt-3">
+        <MudButton Variant="Variant.Outlined"
+                   Size="Size.Small"
+                   Disabled="@(_pageIndex <= 0 || _isLoading)"
+                   OnClick="PrevPageAsync">
+            前へ
+        </MudButton>
+        <MudText Typo="Typo.caption">
+            @(_pageIndex + 1) ページ目（@PageSize 件/ページ）
+        </MudText>
+        <MudButton Variant="Variant.Outlined"
+                   Size="Size.Small"
+                   Disabled="@(_syncMgr?.DataList.Count() < PageSize || _isLoading)"
+                   OnClick="NextPageAsync">
+            次へ
+        </MudButton>
+    </MudStack>
+</MudContainer>
+
+@code {
+    private const int PageSize = 15;
+    private int _pageIndex = 0;
+    private bool _isLoading;
+    private string? _errorMessage;
+    private SyncIndividualsMgr? _syncMgr;
+    private Guid tenantCode;
+    private Guid currentUserId;
+    private IDbConnection DBcon;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var customAuth = AuthProvider as CustomAuthStateProvider;
+        var state = await AuthProvider.GetAuthenticationStateAsync();
+        var user = state.User;
+        var tenantCode = user.FindFirst("tenant_code")?.Value;
+        var tenantGuid = Guid.TryParse(tenantCode, out var tg) ? tg : Guid.Empty;
+
+        var userIdClaim = user.FindFirst(System.IdentityModel.Tokens.Jwt.JwtRegisteredClaimNames.Sub)
+                         ?? user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier);
+
+        Guid currentUserGuid = Guid.TryParse(userIdClaim?.Value, out var ug) ? ug : Guid.Empty;
+        DBcon = DbState.Connection;
+        await RecreateAndLoadAsync();
+    }
+
+    private async Task RecreateAndLoadAsync()
+    {
+        DisposeSyncMgr();
+        _syncMgr = await CreateSyncMgrAsync();
+        if (_syncMgr is null) return;
+
+        await LoadPageAsync();
+    }
+
+    private async Task<SyncIndividualsMgr?> CreateSyncMgrAsync()
+    {
+        try
+        {
+            // AuthStateProvider から tenantCode / currentUserId を取得する実装に合わせて調整
+            var (tenantCode, currentUserId) = await ResolveContextAsync();
+            return new SyncIndividualsMgr(DBcon, Http, AuthProvider, tenantCode, currentUserId);
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"SyncMgr 初期化エラー: {ex.Message}";
+            return null;
+        }
+    }
+
+    private Task<(Guid tenantCode, Guid currentUserId)> ResolveContextAsync()
+    {
+        // CustomAuthStateProvider 側のプロパティ名に合わせて差し替え
+        // 例: AuthStateProvider.TenantCode / AuthStateProvider.CurrentUserId
+        return Task.FromResult((Guid.Empty, Guid.Empty));
+    }
+
+    private async Task ReloadAsync()
+    {
+        _pageIndex = 0;
+        await RecreateAndLoadAsync();
+    }
+
+    private async Task PrevPageAsync()
+    {
+        if (_pageIndex <= 0) return;
+        _pageIndex--;
+        await LoadPageAsync();
+    }
+
+    private async Task NextPageAsync()
+    {
+        _pageIndex++;
+        await LoadPageAsync();
+    }
+
+    private async Task LoadPageAsync()
+    {
+        if (_syncMgr is null) return;
+
+        _isLoading = true;
+        _errorMessage = null;
+        try
+        {
+            var query = new RecordQuery
+            {
+                PageIndex = _pageIndex,
+                PageSize = PageSize
+            };
+
+            await _syncMgr.InitializeAsync(query);
+            
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"読み込みエラー: {ex.Message}";
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private void DisposeSyncMgr()
+    {
+        if (_syncMgr is IDisposable disposable)
+        {
+            disposable.Dispose();
+        }
+        _syncMgr = null;
+    }
+
+    public void Dispose()
+    {
+        DisposeSyncMgr();
+    }
+}

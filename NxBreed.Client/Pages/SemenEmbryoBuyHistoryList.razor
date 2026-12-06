@@ -1,0 +1,161 @@
+﻿@page "/semen-embryo-buy-history"
+@implements IDisposable
+@using System.Data
+@using NxRebuild.Client.Pages.Auth
+@using NxBreed.Client.Pages.NxPrograms.DB.SyncSemenEmbryoBuyHistories
+@using NxBreed.Shared.semen_embryo_buy_history
+@using NxRebuild.shared
+@inject IDbConnection DbConnection
+@inject HttpClient Http
+@inject CustomAuthStateProvider AuthStateProvider
+
+<MudContainer MaxWidth="MaxWidth.Small" Class="pa-3">
+    <MudText Typo="Typo.h6" Class="mb-2">精液・受精卵購入履歴</MudText>
+
+    @if (!string.IsNullOrWhiteSpace(_errorMessage))
+    {
+        <MudAlert Severity="Severity.Error" Dense="true" Class="mb-2">@_errorMessage</MudAlert>
+    }
+
+    @if (_isLoading)
+    {
+        <MudProgressLinear Indeterminate="true" Class="my-4" />
+    }
+    else if ((_syncMgr?.DataList?.Count() ?? 0) > 0)
+    {
+        <MudStack Spacing="2">
+            @foreach (SyncSemenEmbryoBuyHistories item in _syncMgr!.DataList)
+            {
+                <MudPaper Class="pa-3" Elevation="1">
+                    <MudStack Spacing="1">
+                        <MudText Typo="Typo.subtitle2">
+                            @item.BuyDayText — @(string.IsNullOrWhiteSpace(item.SemEmbName) ? "(名称なし)" : item.SemEmbName)
+                        </MudText>
+                        <MudText Typo="Typo.body2">
+                            購入数: @(item.BuyCount?.ToString() ?? "-")
+                        </MudText>
+                    </MudStack>
+                </MudPaper>
+            }
+        </MudStack>
+    }
+    else
+    {
+        <MudPaper Class="pa-4 text-center" Elevation="1">
+            <MudText Typo="Typo.body2" Color="Color.Secondary">表示するデータがありません</MudText>
+        </MudPaper>
+    }
+
+    <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Class="mt-3">
+        <MudButton Variant="Variant.Outlined"
+                   Size="Size.Small"
+                   Disabled="@(_pageIndex <= 0 || _isLoading)"
+                   OnClick="PrevPageAsync">
+            前へ
+        </MudButton>
+        <MudText Typo="Typo.caption">
+            @(_pageIndex + 1) ページ目（@PageSize 件/ページ）
+        </MudText>
+        <MudButton Variant="Variant.Outlined"
+                   Size="Size.Small"
+                   Disabled="@(((_syncMgr?.DataList?.Count() ?? 0) < PageSize) || _isLoading)"
+                   OnClick="NextPageAsync">
+            次へ
+        </MudButton>
+    </MudStack>
+</MudContainer>
+
+@code {
+    private const int PageSize = 15;
+    private int _pageIndex = 0;
+    private bool _isLoading;
+    private string? _errorMessage;
+    private SyncSemenEmbryoBuyHistoriesMgr? _syncMgr;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await RecreateAndLoadAsync();
+    }
+
+    private async Task RecreateAndLoadAsync()
+    {
+        DisposeSyncMgr();
+        _syncMgr = await CreateSyncMgrAsync();
+        if (_syncMgr is null) return;
+
+        await LoadPageAsync();
+    }
+
+    private async Task<SyncSemenEmbryoBuyHistoriesMgr?> CreateSyncMgrAsync()
+    {
+        try
+        {
+            var (tenantCode, currentUserId) = await ResolveContextAsync();
+            return new SyncSemenEmbryoBuyHistoriesMgr(DbConnection, Http, AuthStateProvider, tenantCode, currentUserId);
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"SyncMgr 初期化エラー: {ex.Message}";
+            return null;
+        }
+    }
+
+    private Task<(Guid tenantCode, Guid currentUserId)> ResolveContextAsync()
+    {
+        // CustomAuthStateProvider の実装に合わせて差し替え
+        return Task.FromResult((Guid.Empty, Guid.Empty));
+    }
+
+    private async Task PrevPageAsync()
+    {
+        if (_pageIndex <= 0) return;
+        _pageIndex--;
+        await LoadPageAsync();
+    }
+
+    private async Task NextPageAsync()
+    {
+        _pageIndex++;
+        await LoadPageAsync();
+    }
+
+    private async Task LoadPageAsync()
+    {
+        if (_syncMgr is null) return;
+
+        _isLoading = true;
+        _errorMessage = null;
+        try
+        {
+            var query = new RecordQuery
+            {
+                PageIndex = _pageIndex,
+                PageSize = PageSize
+            };
+
+            await _syncMgr.InitializeAsync(query);
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"読み込みエラー: {ex.Message}";
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private void DisposeSyncMgr()
+    {
+        if (_syncMgr is IDisposable disposable)
+        {
+            disposable.Dispose();
+        }
+        _syncMgr = null;
+    }
+
+    public void Dispose()
+    {
+        DisposeSyncMgr();
+    }
+}

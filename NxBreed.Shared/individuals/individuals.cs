@@ -14,9 +14,9 @@ namespace NxBreed.Shared.individuals
         PriTblPKColList = new[] {"cow_id", "tenant_code" },
         WorkPriTable = "individuals",
 
-        NameCol = "nickname",
+        NameCol = "",
         IdCol = "cow_id",
-        UpdateAtCol = "updated_at",
+        UpdatedAtCol = "updated_at",
         LockedAtCol = "locked_at",
         LockedByCol = "locked_by",
         TenantCodeCol = "tenant_code",
