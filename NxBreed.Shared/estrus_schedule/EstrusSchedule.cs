@@ -25,7 +25,7 @@ namespace NxBreed.Shared.estrus_schedule
         LockTimeOutSec = 600,
 
         DataType = NxDataType.HeatVetSchedule,//発情（Estrus / Heat）＋ 診療（Vet / Veterinary）＋ 予定（Schedule）
-        RootName = "発情診療予定"
+        RootName = ""
     )]
     public class EstrusSchedule : BaseDataObj<Guid>, IEstrusSchedule
     {

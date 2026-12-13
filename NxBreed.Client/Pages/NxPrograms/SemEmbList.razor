@@ -1,0 +1,99 @@
+﻿@page "/semenembryolist"
+
+@using NxBreed.Client.Services
+@using NxBreed.Client.Pages.NxPrograms.DB.SyncSemenEmbryoList
+@using NxBreed.Shared.semen_embryo_list
+@using MudBlazor
+
+@inject NavigationManager Nav
+
+<MudContainer MaxWidth="MaxWidth.Large" Class="pa-4">
+
+    <MudStack Row="true"
+              Justify="Justify.SpaceBetween"
+              AlignItems="AlignItems.Center"
+              Class="mb-4">
+
+        <MudText Typo="Typo.h5">
+            精液・受精卵一覧
+        </MudText>
+
+        <MudButton Variant="Variant.Filled"
+                   Color="Color.Primary"
+                   OnClick="NewItem">
+            新規登録
+        </MudButton>
+
+    </MudStack>
+
+    @if (_mgr == null)
+    {
+        <MudAlert Severity="Severity.Error">
+            マネージャーが初期化されていません
+        </MudAlert>
+    }
+    else
+    {
+        <MudPaper Elevation="1">
+
+            <MudSimpleTable Hover="true"
+                            Striped="true"
+                            Dense="true">
+
+                <thead>
+                    <tr>
+                        <th>名称</th>
+                        <th>在庫</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    @foreach (ISemenEmbryoList item in _mgr.DataList)
+                    {
+                        <tr>
+
+                            <td>
+                                <MudLink OnClick="@(() => OpenDetail(item.DataID))">
+                                    @item.DataName
+                                </MudLink>
+                            </td>
+
+                            <td>
+                                @item.StockCount
+                            </td>
+
+                        </tr>
+                    }
+
+                </tbody>
+
+            </MudSimpleTable>
+
+        </MudPaper>
+    }
+
+</MudContainer>
+
+@code {
+
+    private ISyncSemenEmbryoListMgr? _mgr;
+
+    protected override Task OnInitializedAsync()
+    {
+        _mgr = GlobalState.SemenEmbryoMgr;
+
+        return Task.CompletedTask;
+    }
+
+    private void OpenDetail(Guid id)
+    {
+        Nav.NavigateTo($"/semenembryolist/{id}");
+    }
+
+    private void NewItem()
+    {
+        Nav.NavigateTo("/semenembryolist/new");
+    }
+
+}

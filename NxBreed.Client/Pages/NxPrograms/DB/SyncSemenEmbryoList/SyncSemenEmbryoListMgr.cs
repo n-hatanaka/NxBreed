@@ -3,6 +3,7 @@ using NxRebuild.Client.Pages.Auth;
 using NxRebuild.Client.Pages.NxPrograms.DB;
 using NxRebuild.shared;
 using System.Data;
+using NxBreed.Shared.semen_embryo_list;
 
 namespace NxBreed.Client.Pages.NxPrograms.DB.SyncSemenEmbryoList
 {

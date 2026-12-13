@@ -25,7 +25,7 @@ namespace NxBreed.Shared.delivery_history
         LockTimeOutSec = 600,
 
         DataType = NxDataType.Delivery,
-        RootName = "分娩履歴"
+        RootName = ""
     )]
     public class DeliveryHistory : BaseDataObj<Guid>, IDeliveryHistory
     {

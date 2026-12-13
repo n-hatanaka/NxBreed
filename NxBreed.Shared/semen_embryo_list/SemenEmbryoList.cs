@@ -7,7 +7,7 @@ namespace NxBreed.Shared.semen_embryo_list
 {
     public interface ISemenEmbryoList : IBaseDataObj<Guid>
     {
-
+        int StockCount { get; }
     }
 
     [NxObjsMetaData(
@@ -15,7 +15,7 @@ namespace NxBreed.Shared.semen_embryo_list
         PriTblPKColList = new[] { "sem_emb_id", "tenant_code" },
         WorkPriTable = "semen_embryo_list",
 
-        NameCol = "",
+        NameCol = "sem_emb_name",
         IdCol = "sem_emb_id",
         UpdatedAtCol = "updated_at",
         LockedAtCol = "locked_at",
@@ -25,9 +25,14 @@ namespace NxBreed.Shared.semen_embryo_list
         LockTimeOutSec = 600,
 
         DataType = NxDataType.sem_emb_Master,
-        RootName = "精液・受精卵リスト"
+        RootName = ""
     )]
     public class SemenEmbryoList : BaseDataObj<Guid>, ISemenEmbryoList
     {
+
+        public int StockCount =>
+            _rawData.TryGetValue("stock_count", out var value)
+                ? int.Parse(value?.ToString() ?? "0")
+                : 0;
     }
 }

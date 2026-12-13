@@ -25,7 +25,7 @@ namespace NxBreed.Shared.bcs_records
         LockTimeOutSec = 600,
 
         DataType = NxDataType.bcs,
-        RootName = "BCS記録"
+        RootName = ""
     )]
     public class BcsRecord : BaseDataObj<Guid>, IBcsRecord
     {

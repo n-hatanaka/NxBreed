@@ -25,7 +25,7 @@ namespace NxBreed.Shared.pregnancy_history
         LockTimeOutSec = 600,
 
         DataType = NxDataType.PregnancyHistory,
-        RootName = "妊娠鑑定記録"
+        RootName = ""
     )]
     public class PregnancyHistory : BaseDataObj<Guid>, IPregnancyHistory
     {

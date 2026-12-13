@@ -1,0 +1,185 @@
+﻿@page "/semen-embryo-buy-list"
+
+@using NxRebuild.shared;
+@using NxBreed.Shared.semen_embryo_buy_history
+@using NxBreed.Client.Pages.NxPrograms.DB.SyncSemenEmbryoBuyHistories
+@using NxRebuild.Client.Pages.Auth
+@using NxRebuild.Client.Pages.NxPrograms.DB
+@using MudBlazor
+
+@inject CustomAuthStateProvider AuthProvider
+@inject InMemoryDatabaseState DbState
+@inject IHttpClientFactory ClientFactory
+@inject NavigationManager Nav
+
+<MudContainer MaxWidth="MaxWidth.Large">
+
+    <MudStack Row="true"
+              Justify="Justify.SpaceBetween"
+              Class="mb-4">
+
+        <MudText Typo="Typo.h5">
+            精液・受精卵購入記録
+        </MudText>
+
+        <MudButton Variant="Variant.Filled"
+                   Color="Color.Primary"
+                   OnClick="NewData">
+            新規登録
+        </MudButton>
+
+    </MudStack>
+
+    <MudTable Items="_items"
+              Dense="true"
+              Hover="true"
+              Striped="true">
+
+        <HeaderContent>
+            <MudTh>購入日</MudTh>
+            <MudTh>名称</MudTh>
+            <MudTh>購入数</MudTh>
+        </HeaderContent>
+
+        <RowTemplate>
+
+            <MudTd>
+                @context.BuyDayText
+            </MudTd>
+
+            <MudTd>
+                <MudLink OnClick="@(()=>Edit(context.BuyId))">
+                    @context.SemEmbName
+                </MudLink>
+            </MudTd>
+
+            <MudTd>
+                @context.BuyCount
+            </MudTd>
+
+        </RowTemplate>
+
+    </MudTable>
+
+    <MudStack Row="true"
+              Justify="Justify.SpaceBetween"
+              Class="mt-3">
+
+        <MudButton Disabled="@(_pageIndex <= 0)"
+                   OnClick="PrevPage">
+            前へ
+        </MudButton>
+
+        <MudText>
+            Page @(_pageIndex + 1)
+        </MudText>
+
+        <MudButton Disabled="@(_items.Count < PageSize)"
+                   OnClick="NextPage">
+            次へ
+        </MudButton>
+
+    </MudStack>
+
+</MudContainer>
+
+@code {
+
+    private const int PageSize = 20;
+
+    private int _pageIndex;
+
+    private HttpClient? Http;
+
+    private SyncSemenEmbryoBuyHistoriesMgr? SyncMgr;
+
+    private List<SyncSemenEmbryoBuyHistories> _items = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        Http = ClientFactory.CreateClient("SecureClient");
+
+        var state = await AuthProvider.GetAuthenticationStateAsync();
+
+        var user = state.User;
+
+        var tenantCode = user.FindFirst("tenant_code")?.Value;
+
+        var tenantGuid =
+            Guid.TryParse(tenantCode, out var tg)
+                ? tg
+                : Guid.Empty;
+
+        var userIdClaim =
+            user.FindFirst(System.IdentityModel.Tokens.Jwt.JwtRegisteredClaimNames.Sub)
+            ?? user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier);
+
+        var currentUserGuid =
+            Guid.TryParse(userIdClaim?.Value, out var ug)
+                ? ug
+                : Guid.Empty;
+
+        SyncMgr =
+            new SyncSemenEmbryoBuyHistoriesMgr(
+                DbState.Connection,
+                Http,
+                AuthProvider,
+                tenantGuid,
+                currentUserGuid);
+
+        await LoadPage();
+    }
+
+    private async Task LoadPage()
+    {
+        if (SyncMgr == null)
+            return;
+
+        await SyncMgr.DeleteLocalCacheAsync();
+
+        var result = await SyncMgr.SyncData(
+            new RecordQuery
+            {
+                PageIndex = _pageIndex,
+                PageSize = PageSize,
+                OrderBy = "buy_day",
+                OrderDesc = true
+            });
+
+        if (!result.Success)
+            return;
+
+        _items =
+            SyncMgr.DataList
+                   .OfType<SyncSemenEmbryoBuyHistories>()
+                   .ToList();
+    }
+
+    private async Task PrevPage()
+    {
+        if (_pageIndex <= 0)
+            return;
+
+        _pageIndex--;
+
+        await LoadPage();
+    }
+
+    private async Task NextPage()
+    {
+        _pageIndex++;
+
+        await LoadPage();
+    }
+
+    private void Edit(Guid id)
+    {
+        Nav.NavigateTo($"/semen-embryo-buy/{id}");
+    }
+
+    private void NewData()
+    {
+        Nav.NavigateTo($"/semen-embryo-buy/{Guid.Empty}");
+    }
+
+}

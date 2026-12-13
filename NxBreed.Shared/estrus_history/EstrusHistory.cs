@@ -25,7 +25,7 @@ namespace NxBreed.Shared.estrus_history
         LockTimeOutSec = 600,
 
         DataType = NxDataType.HeatVetHistory,
-        RootName = "発情診療履歴"
+        RootName = ""
     )]
     public class EstrusHistory : BaseDataObj<Guid>, IEstrusHistory
     {

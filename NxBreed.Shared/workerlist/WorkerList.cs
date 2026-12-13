@@ -25,7 +25,7 @@ namespace NxBreed.Shared.workerlist
         LockTimeOutSec = 600,
 
         DataType = NxDataType.OperatorList,
-        RootName = "作業者リスト"
+        RootName = ""
     )]
     public class WorkerList : BaseDataObj<Guid>, IWorkerList
     {

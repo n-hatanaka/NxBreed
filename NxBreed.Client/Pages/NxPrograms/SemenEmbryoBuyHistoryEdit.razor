@@ -4,14 +4,16 @@
 @using NxBreed.Client.Pages.NxPrograms.DB.SyncSemenEmbryoBuyHistories
 @using NxBreed.Shared.semen_embryo_list
 @using NxBreed.Client.Pages.NxPrograms.DB.SyncSemenEmbryoList
+@using NxBreed.Client.Services;
 
+@using MudBlazor
 @using NxRebuild.Client.Pages.Auth
 @using NxRebuild.Client.Pages.NxPrograms.DB
 @using Microsoft.AspNetCore.Components.Authorization
-@inject AuthenticationStateProvider AuthProvider
-@inject InMemoryDatabaseState DbState
 @inject NavigationManager Nav
-@inject HttpClient Http
+
+@inject IJSRuntime JS
+
 
 @if (Obj == null)
 {
@@ -19,61 +21,66 @@
 }
 else
 {
-    <EditForm Model="@WorkingRaw">
+    <MudContainer MaxWidth="MaxWidth.Small">
+        <MudPaper Class="pa-4 ma-4" Style="max-width:600px;">
+            <EditForm Model="@WorkingRaw">
 
-        <div class="row g-3">
+                <MudStack Spacing="3">
 
-            <div class="col-md-4">
-                <label class="form-label">購入日</label>
-                <InputDate class="form-control"
-                           @bind-Value="BuyDay" />
-            </div>
+                    <MudDatePicker Label="購入日"
+                                   @bind-Date="BuyDay" />
 
-            <div class="col-md-4">
-                <label class="form-label">精液・受精卵（既存選択）</label>
-                <select class="form-select"
-                        @bind="SemEmbId">
-                    <option value="">（未設定）</option>
-                    @foreach (var x in SemEmbOptions)
+                    <MudSelect T="Guid?"
+                               Label="精液・受精卵"
+                               @bind-Value="SemEmbId">
+
+                        <MudSelectItem T="Guid?"
+                                       Value="@((Guid?)NewItemId)">
+                            （新規登録）
+                        </MudSelectItem>
+
+                        @foreach (var x in SemEmbOptions)
+                        {
+                            <MudSelectItem T="Guid?"
+                                           Value="@((Guid?)x.DataID)">
+                                @x.DataName
+                            </MudSelectItem>
+                        }
+
+                    </MudSelect>
+
+                    @if (SemEmbId == NewItemId)
                     {
-                        <option value="@x.DataID">
-                            @x.DataName
-                        </option>
+                        <MudTextField Label="精液・受精卵名"
+                                      @bind-Value="SemEmbName" />
                     }
-                </select>
-            </div>
 
-            <div class="col-md-4">
-                <label class="form-label">精液・受精卵名（新規登録時）</label>
-                <InputText class="form-control"
-                           @bind-Value="SemEmbName" />
-            </div>
+                    <MudNumericField T="int"
+                                     Label="購入数"
+                                     @bind-Value="BuyCount" />
 
-            <div class="col-md-4">
-                <label class="form-label">購入数</label>
-                <InputNumber class="form-control"
-                             @bind-Value="BuyCount" />
-            </div>
+                    <MudButton Variant="Variant.Filled"
+                               Color="Color.Primary"
+                               OnClick="SaveAsync">
+                        保存
+                    </MudButton>
 
-            <div class="col-12">
+                </MudStack>
 
-                <button type="button"
-                        class="btn btn-primary"
-                        @onclick="SaveAsync">
-                    保存
-                </button>
-
-            </div>
-
-        </div>
-
-    </EditForm>
+            </EditForm>
+    
+        </MudPaper>
+    
+    </MudContainer>
 }
 
 @code
 {
     [Parameter]
     public Guid BuyId { get; set; }
+
+    private static readonly Guid NewItemId =
+    Guid.Parse("FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF");
 
     private SyncSemenEmbryoBuyHistoriesMgr? SyncMgr;
 
@@ -86,26 +93,29 @@ else
 
     protected override async Task OnInitializedAsync()
     {
-        var state = await AuthProvider.GetAuthenticationStateAsync();
-        var user = state.User;
-        var tenantCode = user.FindFirst("tenant_code")?.Value;
+        SemEmbMgr = GlobalState.SemenEmbryoMgr;
 
-        var db = DbState.Connection;
-        var customAuth = AuthProvider as CustomAuthStateProvider;
+        if (SemEmbMgr == null)
+        {
+            Nav.NavigateTo("/");
+            return;
+        }
 
-        var tenantGuid = Guid.TryParse(tenantCode, out var tg) ? tg : Guid.Empty;
+        SyncMgr = GlobalState.SemenEmbryoBuyHistoryMgr as SyncSemenEmbryoBuyHistoriesMgr;
 
-        var userIdClaim = user.FindFirst(System.IdentityModel.Tokens.Jwt.JwtRegisteredClaimNames.Sub)
-                         ?? user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier);
-
-        Guid currentUserGuid = Guid.TryParse(userIdClaim?.Value, out var ug) ? ug : Guid.Empty;
-
-        SyncMgr = new SyncSemenEmbryoBuyHistoriesMgr(db, Http, customAuth, tenantGuid, currentUserGuid);
-        SemEmbMgr = new SyncSemenEmbryoListMgr(db, Http, customAuth, tenantGuid, currentUserGuid);
+        if (SyncMgr == null)
+        {
+            Nav.NavigateTo("/");
+            return;
+        }
 
         if (BuyId == Guid.Empty)
         {
-            Obj = (ISemenEmbryoBuyHistory)SyncMgr.CreateNewDataObj(default);
+            Obj = (ISemenEmbryoBuyHistory)
+                SyncMgr.CreateNewDataObj(default);
+
+            if (Obj == null)
+                return;
         }
         else
         {
@@ -113,17 +123,17 @@ else
 
             if (Obj == null)
             {
-                await SyncMgr.SyncOnDemandAsync(
-                    new List<Guid> { BuyId });
+                await SyncMgr.SyncOnDemandAsync(new[] { BuyId });
 
                 Obj = (ISemenEmbryoBuyHistory?)SyncMgr.Get(BuyId);
             }
+
+            if (Obj == null)
+                return;
+
+            await Obj.DataOpenAsync();
         }
 
-        if (Obj == null)
-            return;
-
-        await Obj.DataOpenAsync();
 
         Obj.CreateWorkingMemory(WorkingRaw);
 
@@ -145,7 +155,13 @@ else
         var result = await Obj.SaveAsync(WorkingRaw);
 
         if (!result.Success)
+        {
+            await JS.InvokeVoidAsync(
+                "alert",
+                $"保存に失敗しました。\n\n{result.Message}");
+
             return;
+        }
 
         Nav.NavigateTo($"/semen-embryo-buy/{Obj.DataID}");
     }

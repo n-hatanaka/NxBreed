@@ -25,7 +25,7 @@ namespace NxBreed.Shared.aiet_history
         LockTimeOutSec = 600,
 
         DataType = NxDataType.AietHistory,
-        RootName = "AI・ET履歴"
+        RootName = ""
     )]
     public class AietHistory : BaseDataObj<Guid>, IAietHistory
     {

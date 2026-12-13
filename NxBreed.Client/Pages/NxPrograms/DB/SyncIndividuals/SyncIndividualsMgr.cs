@@ -7,12 +7,12 @@ using System.Data;
 namespace NxBreed.Client.Pages.NxPrograms.DB.SyncIndividuals
 {
     public interface ISyncIndividualsMgr 
-        : ISyncBaseDataObjMgr<Individuals, SyncIndividuals, Guid>       
+        : ISyncBaseDataObjMgr<Individuals, SyncIndividuals, Guid>, IindividualMgr       
     {
 
     }
     public class SyncIndividualsMgr
-        : SyncBaseDataObjMgr<Individuals, SyncIndividuals, Guid>,
+        : SyncBaseDataObjMgr<Individuals, SyncIndividuals, Guid>,         
          ISyncIndividualsMgr
     {
         public override string ApiRoute => "Individuals";
@@ -25,6 +25,8 @@ namespace NxBreed.Client.Pages.NxPrograms.DB.SyncIndividuals
                 : base(db, http, auth, tenantCode, currentUserId)
         {
 
+            Console.WriteLine($"HTTP={_http}");
+            Console.WriteLine($"BASE={_http.BaseAddress}");
 
             _baseDataObjMgr = new IndividualMgr(db, tenantCode, currentUserId);
         }

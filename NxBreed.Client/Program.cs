@@ -24,8 +24,9 @@ builder.Services.AddSingleton<SessionEvents>();
 
 // jwt自動付与ハンドラーをDIコンテナに登録
 builder.Services.AddTransient<JwtAuthorizationMessageHandler>();
+builder.Services.AddTransient<NetworkErrorHandler>();   // これが無いと、NetworkErrorHandler が DI コンテナに登録されない
 
-// ハンドラー付きの HttpClient を設定
+// ハンドラー付きの HttpClient を設定(これが無いと、HttpClient にハンドラーが付与されない)
 builder.Services.AddHttpClient("SecureClient", client =>
 {
     Uri baseAddress;
@@ -41,6 +42,7 @@ builder.Services.AddHttpClient("SecureClient", client =>
 
     client.BaseAddress = baseAddress;
 })
+.AddHttpMessageHandler<NetworkErrorHandler>()            // 外側(先に登録)
 .AddHttpMessageHandler<JwtAuthorizationMessageHandler>();
 
 builder.Services.AddScoped(sp =>

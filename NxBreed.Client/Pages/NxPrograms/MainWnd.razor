@@ -7,11 +7,17 @@
 @using System.Diagnostics
 @using NxBreed.Client.Services
 @using NxRebuild.Client.Pages.NxPrograms.DB
+@using NxBreed.Client.Pages.NxPrograms.DB.SyncSemenEmbryoList;
+@using NxBreed.Client.Pages.NxPrograms.DB.SyncIndividuals;
+@using NxBreed.Client.Pages.NxPrograms.DB.SyncSemenEmbryoBuyHistories;
+@using NxBreed.Shared.individuals;
 
 @using Microsoft.AspNetCore.Components.Authorization
 @using Dapper
 @inject AuthenticationStateProvider AuthProvider
-@inject IHttpClientFactory ClientFactory
+
+@*これがいる*@
+@inject IHttpClientFactory ClientFactory 
 
 @using NxRebuild.shared
 @using NxRebuild.Client.Pages.Auth
@@ -99,7 +105,7 @@
 
     protected override void OnInitialized()
     {
-        Http = ClientFactory.CreateClient("SecureClient");
+        Http = ClientFactory.CreateClient("SecureClient"); //これもいる
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -145,7 +151,7 @@
                 initMessage = "マスタ同期中...";
                 StateHasChanged();
 
-                var masterTables = new List<string> { "individuals" };
+                var masterTables = new List<string> { "" };
                 // await DbState.SyncMasterDataAsync(Http, masterTables, tenantCode);
 
                 var customAuth = AuthProvider as CustomAuthStateProvider;
@@ -155,6 +161,44 @@
                                  ?? user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier);
 
                 Guid currentUserGuid = Guid.TryParse(userIdClaim?.Value, out var ug) ? ug : Guid.Empty;
+
+                GlobalState.CatalogIndividualsMgr = 
+                    new CatalogIndividualsMgr(DbState.Connection, Http, customAuth, tenantGuid, currentUserGuid);
+                await GlobalState.CatalogIndividualsMgr.InitializeAsync(null);
+                GlobalState.CatIndividualsScheduler = new SyncScheduler<Guid>(GlobalState.CatalogIndividualsMgr.SyncData,30);
+                GlobalState.CatIndividualsScheduler.Start();
+
+                GlobalState.IndividualMgr = 
+                    new SyncIndividualsMgr(DbState.Connection, Http, customAuth, tenantGuid, currentUserGuid);
+                await GlobalState.IndividualMgr.InitializeAsync(null);
+
+                GlobalState.SemenEmbryoMgr =
+                        new SyncSemenEmbryoListMgr(
+                            DbState.Connection,
+                            Http,
+                            customAuth,
+                            tenantGuid,
+                            currentUserGuid);
+
+                await GlobalState.SemenEmbryoMgr.InitializeAsync(null);
+
+                GlobalState.SemenEmbryoScheduler =
+                    new SyncScheduler<Guid>(
+                        () => GlobalState.SemenEmbryoMgr.SyncData(),
+                        30);
+
+                GlobalState.SemenEmbryoScheduler.Start();
+
+                // 精液・受精卵購入履歴
+                GlobalState.SemenEmbryoBuyHistoryMgr =
+                    new SyncSemenEmbryoBuyHistoriesMgr(
+                        DbState.Connection,
+                        Http,
+                        customAuth,
+                        tenantGuid,
+                        currentUserGuid);
+
+                await GlobalState.SemenEmbryoBuyHistoryMgr.InitializeAsync(null);
             }
 
             initMessage = "初期化完了！";

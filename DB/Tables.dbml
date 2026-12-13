@@ -1,6 +1,6 @@
 //個体リスト
 Table individuals {
-  cow_id            uuid       [pk, note: '個体ID']
+  cow_id            uuid       [note: '個体ID']
   ear_tag       varchar   [note: '耳標']
   sex        int   [note: '性別']
   nickname      varchar   [note: '名号']
@@ -13,11 +13,15 @@ Table individuals {
   locked_by     uuid
   locked_at     timestamp
   tenant_code   uuid
+
+  indexes {
+    (cow_id, tenant_code) [pk]
+  }
 }
 
 // 個体ステータス
 Table cow_status {
-  cow_id                  uuid         [pk, note: '個体ID']
+  cow_id                  uuid         [note: '個体ID']
   parity                  int          [note: '産次']
   is_dry                  boolean      [note: '乾乳中']
   is_pregnant             boolean      [note: '受胎']
@@ -31,10 +35,14 @@ Table cow_status {
   locked_by               uuid
   locked_at               timestamp
   tenant_code             uuid
+
+  indexes {
+    (cow_id, tenant_code) [pk]
+  }
 }
 
 Table bcs_record {
-  bcs_rec_id        uuid [pk]
+  bcs_rec_id        uuid
   cow_id        uuid
   record_date   timestamp
   bcs_score     decimal(3,2) [note:'BCS']
@@ -44,42 +52,58 @@ Table bcs_record {
   locked_by     uuid
   locked_at     timestamp
   tenant_code   uuid
+
+  indexes {
+    (bcs_rec_id, tenant_code) [pk]
+  }
 }
 
 //作業リスト
 Table workitems {
   work_category int       [note: '作業区分']
-  work_id        uuid       [pk, note: 'ID']
+  work_id        uuid       [note: 'ID']
   work_name     varchar   [note: '作業名']
   updated_at     timestamp
   locked_by     uuid
   locked_at     timestamp
   tenant_code   uuid
+
+  indexes {
+    (work_id, tenant_code) [pk]
+  }
 }
 
 //作業者リスト
 Table workerlist{
-  worker_id      uuid          [pk, note:'作業者ID']
+  worker_id      uuid          [note:'作業者ID']
   worker_name    varchar      [note:'作業者名']
   updated_at     timestamp
   locked_by     uuid
   locked_at     timestamp
   tenant_code   uuid
+
+  indexes {
+    (worker_id, tenant_code) [pk]
+  }
 }
 
 //精液、受精卵リスト
 Table semen_embryo_list {
-  sem_emb_id   uuid              [pk, note: 'ID']
+  sem_emb_id   uuid              [note: 'ID']
   sem_emb_name  varchar         [note: '精液名']
   stock_count   int                  [note: '在庫']
   updated_at     timestamp
   locked_by     uuid
   locked_at     timestamp
   tenant_code   uuid
+
+  indexes {
+    (sem_emb_id, tenant_code) [pk]
+  }
 }
 
 Table semen_embryo_buy_history{
-  buy_id           uuid [pk, note:'購入記録ID']
+  buy_id           uuid [note:'購入記録ID']
   buy_day          timestamp
   //在庫の無いアイテムの場合、このテーブルへの書き込み時に自動で登録
   sem_emb_id       uuid
@@ -90,11 +114,15 @@ Table semen_embryo_buy_history{
   locked_by     uuid
   locked_at     timestamp
   tenant_code   uuid
+
+  indexes {
+    (buy_id, tenant_code) [pk]
+  }
 }
 
 //AI ET履歴
 Table aiet_history {
-  aihist_id         uuid       [pk, note: 'No']
+  aihist_id         uuid       [note: 'No']
   insemination_date timestamp  [note: '日']
   cow_id           uuid   [note: '個体ID']
   worker_id         uuid       [note: '作業者ID']
@@ -105,11 +133,15 @@ Table aiet_history {
   locked_by     uuid
   locked_at     timestamp
   tenant_code   uuid
+
+  indexes {
+    (aihist_id, tenant_code) [pk]
+  }
 }
 
 //妊娠鑑定記録
 Table pregnancy_history {
-  pregnancy_id     uuid       [pk, note: 'ID']
+  pregnancy_id     uuid       [note: 'ID']
   record_date       timestamp  [note: '日']
   cow_id           uuid   [note: '個体ID']
   ai_record_id      uuid       [note: 'AI/ET記録ID']
@@ -120,11 +152,15 @@ Table pregnancy_history {
   locked_by     uuid
   locked_at     timestamp
   tenant_code   uuid
+
+  indexes {
+    (pregnancy_id, tenant_code) [pk]
+  }
 }
 
 //発情診療予定
 Table estrus_schedule {
-  est_sche_id                uuid       [pk, note: 'データID']
+  est_sche_id                uuid       [note: 'データID']
   est_sche_date     timestamp  [note: '日']
   cow_id           uuid   [note: '個体ID']
   record_id         uuid       [note: '記録ID']
@@ -137,11 +173,15 @@ Table estrus_schedule {
   locked_by     uuid
   locked_at     timestamp
   tenant_code   uuid
+
+  indexes {
+    (est_sche_id, tenant_code) [pk]
+  }
 }
 
 //発情診療履歴
 Table estrus_history {
-  est_his_id                uuid       [pk, note: 'ID']
+  est_his_id                uuid       [note: 'ID']
   est_his_date       timestamp   [note: '日']
   cow_id           uuid   [note: '個体ID']
   work_id      uuid       [note: '作業ID']
@@ -152,11 +192,15 @@ Table estrus_history {
   locked_by     uuid
   locked_at     timestamp
   tenant_code   uuid
+
+  indexes {
+    (est_his_id, tenant_code) [pk]
+  }
 }
 
 //分娩履歴
 Table delivery_history {
-  delivery_id       uuid       [pk, note: 'ID']
+  delivery_id       uuid       [note: 'ID']
   delivery_date     timestamp  [note: '日']
   cow_id           uuid   [note: '個体ID']
   work_id      uuid       [note: '作業ID']
@@ -169,4 +213,9 @@ Table delivery_history {
   locked_by     uuid
   locked_at     timestamp
   tenant_code   uuid
+
+  indexes {
+    (delivery_id, tenant_code) [pk]
+  }
 }
+```[cite: 1]

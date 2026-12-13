@@ -1,19 +1,25 @@
 ﻿@page "/individuals"
-@implements IDisposable
 @using System.Data
 @using NxRebuild.Client.Pages.Auth
 @using NxBreed.Client.Pages.NxPrograms.DB.SyncIndividuals
 @using NxBreed.Shared.individuals
 @using NxRebuild.shared
 @using NxRebuild.Client.Pages.NxPrograms.DB
+@using MudBlazor
+@using NxBreed.Client.Services;
 
+@inject NavigationManager Nav
 @inject InMemoryDatabaseState DbState
-@inject HttpClient Http
-@inject CustomAuthStateProvider AuthProvider
+@inject CustomAuthStateProvider AuthProvider　 
 
-<MudContainer MaxWidth="MaxWidth.Small" Class="pa-3">
-    <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Class="mb-2">
-        <MudText Typo="Typo.h6">個体情報</MudText>
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="py-4 px-4">
+    <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Class="mb-4">
+        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+            <MudText Typo="Typo.h5">個体情報</MudText>
+            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary">
+                @(_syncMgr?.DataList?.Count() ?? 0) 件表示
+            </MudChip>
+        </MudStack>
         <MudButton Variant="Variant.Outlined"
                    Size="Size.Small"
                    Disabled="_isLoading"
@@ -24,66 +30,80 @@
 
     @if (!string.IsNullOrWhiteSpace(_errorMessage))
     {
-        <MudAlert Severity="Severity.Error" Dense="true" Class="mb-2">@_errorMessage</MudAlert>
+        <MudAlert Severity="Severity.Error" Dense="true" Class="mb-3">@_errorMessage</MudAlert>
     }
 
-    @if ((_syncMgr?.DataList?.Count() ?? 0) > 0 )
+    @if ((_syncMgr?.DataList?.Count() ?? 0) > 0)
     {
-        <MudStack Spacing="2">
-            @foreach (SyncIndividuals item in _syncMgr.DataList)
-            {
-                <MudPaper Class="pa-3" Elevation="1">
-                    <MudStack Spacing="1">
-                        <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center">
-                            <MudText Typo="Typo.subtitle2">
-                                @(string.IsNullOrWhiteSpace(item.Nickname) ? "(名号なし)" : item.Nickname)
-                                <MudText Typo="Typo.caption" Color="Color.Secondary" Inline="true">
-                                    ／ 耳標: @(string.IsNullOrWhiteSpace(item.EarTag) ? "-" : item.EarTag)
-                                </MudText>
-                            </MudText>
-                            @if (item.IsDeceased)
-                            {
-                                <MudChip T="string" Size="Size.Small" Color="Color.Default" Variant="Variant.Outlined">
-                                    死亡・転出
-                                </MudChip>
-                            }
-                        </MudStack>
-
-                        <MudText Typo="Typo.body2" Color="Color.Secondary">
-                            性別: @item.SexLabel ／ 生年月日: @item.BirthDateText
-                        </MudText>
-
-                        @if (!string.IsNullOrWhiteSpace(item.Remarks))
-                        {
-                            <MudText Typo="Typo.caption" Color="Color.Secondary">
-                                備考: @item.Remarks
-                            </MudText>
-                        }
-                    </MudStack>
-                </MudPaper>
-            }
-        </MudStack>
+        <MudPaper Elevation="1" Class="pa-2">
+            <MudSimpleTable Dense="true" Hover="true" Striped="true" Bordered="true" Style="overflow-x:auto;">
+                <thead>
+                    <tr>
+                        <th>名号</th>
+                        <th>耳標</th>
+                        <th>性別</th>
+                        <th>生年月日</th>
+                        <th>状態</th>
+                        <th>備考</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (SyncIndividuals item in _syncMgr!.DataList)
+                    {
+                        <tr>
+                            <td style="white-space:nowrap; font-weight:600;">
+                                <MudLink OnClick="@(() => OpenDetail(item.DataID))">
+                                    @(string.IsNullOrWhiteSpace(item.Nickname)
+                                        ? "(名号なし)"
+                                        : item.Nickname)
+                                </MudLink>
+                            </td>
+                            <td style="white-space:nowrap;">
+                                @(string.IsNullOrWhiteSpace(item.EarTag) ? "-" : item.EarTag)
+                            </td>
+                            <td style="white-space:nowrap;">@item.SexLabel</td>
+                            <td style="white-space:nowrap;">@item.BirthDateText</td>
+                            <td style="white-space:nowrap;">
+                                @if (item.IsDeceased)
+                                {
+                                    <MudChip T="string" Size="Size.Small" Color="Color.Error" Variant="Variant.Outlined">
+                                        死亡・転出
+                                    </MudChip>
+                                }
+                                else
+                                {
+                                    <MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Outlined">
+                                        在籍
+                                    </MudChip>
+                                }
+                            </td>
+                            <td>@item.Remarks</td>
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+        </MudPaper>
     }
     else
     {
-        <MudPaper Class="pa-4 text-center" Elevation="1">
+        <MudPaper Class="pa-6 text-center" Elevation="1">
             <MudText Typo="Typo.body2" Color="Color.Secondary">表示するデータがありません</MudText>
         </MudPaper>
     }
 
-    <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Class="mt-3">
+    <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Class="mt-4">
         <MudButton Variant="Variant.Outlined"
                    Size="Size.Small"
                    Disabled="@(_pageIndex <= 0 || _isLoading)"
                    OnClick="PrevPageAsync">
             前へ
         </MudButton>
-        <MudText Typo="Typo.caption">
+        <MudText Typo="Typo.body2" Color="Color.Secondary">
             @(_pageIndex + 1) ページ目（@PageSize 件/ページ）
         </MudText>
         <MudButton Variant="Variant.Outlined"
                    Size="Size.Small"
-                   Disabled="@(_syncMgr?.DataList.Count() < PageSize || _isLoading)"
+                   Disabled="@((_syncMgr?.DataList?.Count() ?? 0) < PageSize || _isLoading)"
                    OnClick="NextPageAsync">
             次へ
         </MudButton>
@@ -95,7 +115,7 @@
     private int _pageIndex = 0;
     private bool _isLoading;
     private string? _errorMessage;
-    private SyncIndividualsMgr? _syncMgr;
+    private ISyncIndividualsMgr? _syncMgr;
     private Guid tenantCode;
     private Guid currentUserId;
     private IDbConnection DBcon;
@@ -118,24 +138,10 @@
 
     private async Task RecreateAndLoadAsync()
     {
-        DisposeSyncMgr();
-        _syncMgr = await CreateSyncMgrAsync();
+        _syncMgr = GlobalState.IndividualMgr;
         if (_syncMgr is null) return;
 
         await LoadPageAsync();
-    }
-
-    private async Task<SyncIndividualsMgr?> CreateSyncMgrAsync()
-    {
-        try
-        {
-            return new SyncIndividualsMgr(DBcon, Http, AuthProvider, tenantCode, currentUserId);
-        }
-        catch (Exception ex)
-        {
-            _errorMessage = $"SyncMgr 初期化エラー: {ex.Message}";
-            return null;
-        }
     }
 
 
@@ -158,7 +164,6 @@
         await LoadPageAsync();
     }
 
-    private bool _initialized;
 
     private async Task LoadPageAsync()
     {
@@ -168,14 +173,13 @@
         _errorMessage = null;
         try
         {
-            if (!_initialized)
-            {
-                await _syncMgr.InitializeAsync(null);   // ローカルDBの読み込みは1回だけ
-                _initialized = true;
-            }
-
+            await _syncMgr.DeleteLocalCacheAsync();   // ローカルDBのキャッシュを削除して最新データを取得する
             var query = new RecordQuery { PageIndex = _pageIndex, PageSize = PageSize };
-            await _syncMgr.SyncData(query);
+            var result = await _syncMgr.SyncData(query);
+            if (!result.Success)
+            {
+                _errorMessage = $"データ同期エラー: {result.OperationErrorCode} {result.Message}";
+            }
         }
         catch (Exception ex)
         {
@@ -187,15 +191,10 @@
         }
     }
 
-    private void DisposeSyncMgr()
+    private void OpenDetail(Guid cowId)
     {
-        _initialized = false;   // Mgr を作り直すときは初期化し直す
-        if (_syncMgr is IDisposable disposable) disposable.Dispose();
-        _syncMgr = null;
+        Nav.NavigateTo($"/individuals/{cowId}");
     }
 
-    public void Dispose()
-    {
-        DisposeSyncMgr();
-    }
+
 }

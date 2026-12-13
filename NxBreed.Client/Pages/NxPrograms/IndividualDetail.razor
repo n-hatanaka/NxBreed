@@ -1,0 +1,104 @@
+﻿@page "/individuals/{CowId:guid}"
+
+@using NxBreed.Shared.individuals
+@using NxBreed.Client.Pages.NxPrograms.DB.SyncIndividuals
+@using NxBreed.Client.Services
+@using MudBlazor
+
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+
+<MudContainer MaxWidth="MaxWidth.Medium" Class="pa-4">
+
+    <MudButton Variant="Variant.Outlined"
+               OnClick="Back">
+        戻る
+    </MudButton>
+
+    @if (_obj == null)
+    {
+        <MudAlert Severity="Severity.Warning">
+            個体が見つかりません
+        </MudAlert>
+    }
+    else
+    {
+        <MudPaper Class="pa-4 mt-4">
+
+            <MudText Typo="Typo.h5">
+                @_obj.Nickname
+            </MudText>
+
+            <MudDivider Class="my-3" />
+
+            <MudText>耳標 : @_obj.EarTag</MudText>
+
+            <MudText>
+                性別 : @_obj.SexLabel
+            </MudText>
+
+            <MudText>
+                生年月日 : @_obj.BirthDateText
+            </MudText>
+
+            <MudText>
+                父 : @_obj.FatherId
+            </MudText>
+
+            <MudText>
+                母 : @_obj.MotherId
+            </MudText>
+
+            <MudText>
+                備考 : @_obj.Remarks
+            </MudText>
+
+        </MudPaper>
+    }
+
+</MudContainer>
+
+@code {
+
+    [Parameter]
+    public Guid CowId { get; set; }
+
+    private IIndividuals? _obj;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var mgr = GlobalState.IndividualMgr;
+
+        if (mgr == null)
+        {
+            Nav.NavigateTo("/individuals");
+            return;
+        }
+
+        _obj = (IIndividuals?)mgr.Get(CowId);
+
+        if (_obj == null)
+        {
+            var result = await mgr.SyncOnDemandAsync(new[] { CowId });
+
+            if (!result.Success)
+            {
+                await JS.InvokeVoidAsync(
+                    "alert",
+                    $"個体データの取得に失敗しました。\n{result.Message}");
+
+                Nav.NavigateTo("/individuals");
+                return;
+            }
+            _obj = (IIndividuals?)mgr.Get(CowId);
+        }
+
+        return;
+    }
+
+    private void Back()
+    {
+        Nav.NavigateTo("/individuals");
+    }
+}
