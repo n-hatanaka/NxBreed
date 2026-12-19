@@ -29,7 +29,7 @@ namespace NxBreed.Api.Controllers
             return new SemenEmbryoBuyHistoryMgr(_db, _tenantCode, userId);
         }
 
-
+        private int _prevBuyCount = 0;
 
         //保存時、在庫レコードを作成する
         //ここではトランザクション中の行ロックに排他制御を委ね、自前のロックは行わない
@@ -42,6 +42,10 @@ namespace NxBreed.Api.Controllers
             var row = workingRaw
                 .First(x => x.Table == "semen_embryo_buy_history")
                 .Rows.First();
+            
+            _prevBuyCount = row.TryGetValue("buy_count", out var buyCount) && buyCount != null
+                ? Convert.ToInt32(buyCount)
+                : 0;
 
             var semEmbId =
                 row.TryGetValue("sem_emb_id", out var id)
@@ -99,15 +103,18 @@ namespace NxBreed.Api.Controllers
                 await _db.ExecuteAsync(
                     """
                     UPDATE semen_embryo_list
-                    SET stock_count = stock_count + @BuyCount
+                    SET stock_count = stock_count + (@BuyCount - @PrevValue),
+                        updated_at = @Now
                     WHERE sem_emb_id = @SemEmbId
                     AND tenant_code = @TenantCode
                     """,
                     new
                     {
                         BuyCount = buy.BuyCount ?? 0,
+                        PrevValue = _prevBuyCount,
                         SemEmbId = buy.SemEmbId,
-                        TenantCode = _tenantCode
+                        TenantCode = _tenantCode,
+                        Now = DateTime.UtcNow 
                     },
                     tran);
 
